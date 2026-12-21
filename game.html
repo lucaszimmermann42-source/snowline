@@ -113,7 +113,7 @@
 #road{list-style:none;max-width:340px;margin:16px auto;padding:0;text-align:left}#road li{display:flex;gap:14px;align-items:center;position:relative;padding:12px 0;opacity:.5}
 #road li+li:before{content:"";position:absolute;left:21px;top:-14px;height:28px;border-left:4px dashed #ffffff66}#road li.on,#road li.next{opacity:1}
 #road b{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;border:3px solid #fff;flex:none}#road li.next b{border-color:#ffcf4a;box-shadow:0 0 16px #ffcf4a}#road small{display:block}#road li{cursor:pointer}#road img{width:100%;height:100%}#road b{width:64px;height:64px;background:#1b3552}#road li+li:before{left:30px}#skinRow{max-height:120px;overflow:auto;flex-wrap:wrap}</style>
-<div id="roadBox" hidden><h2>Level-Straße</h2><div class="lvTxt"></div><canvas id="prev" style="width:220px;height:220px"></canvas><h3 id="prevName"></h3><p>Tippe auf einen Skin, um ihn in 3D zu sehen.</p><ul id="road"></ul><button id="roadClose" class="chip">ZURÜCK</button></div>
+<div id="roadBox" hidden><h2>Level-Straße</h2><div class="lvTxt"></div><canvas id="prev" style="width:220px;height:220px"></canvas><h3 id="prevName"></h3><p>Wähle einen Skin für die 3D-Ansicht. Marken-Designs sind inoffizielle Fan-Designs.</p><ul id="road"></ul><button id="roadClose" class="chip">ZURÜCK</button></div>
 <style>
 #menu{display:block;overflow:auto;padding:clamp(12px,2.4vw,36px);background:radial-gradient(ellipse at 10% 0%,#1d4055 0%,transparent 48%),linear-gradient(145deg,#102636,#09151f 75%);backdrop-filter:none;color:#edf6fb}
 #menu .mw{width:min(1200px,100%);margin:0 auto;display:grid;grid-template-columns:minmax(0,1.58fr) minmax(290px,1fr);gap:18px;align-items:start}
@@ -533,6 +533,38 @@ function bone(m,ax,ay,az,bx,by,bz){m.position.set((ax+bx)/2,(ay+by)/2,(az+bz)/2)
 function bendLegs(k){legs.forEach(([thigh,shin,knee],i)=>{const x=(i?1:-1)*.2,ay=-.9+k,half=Math.min(.479,Math.abs(ay)/2),kz=-Math.sqrt(.23-half*half)-.02;
  bone(thigh,x,0,0,x,ay/2,kz);bone(shin,x,ay/2,kz,x,ay,-.04);knee.position.set(x,ay/2,kz);skis[i].position.y=-1.12+k})}
 const helmMat=mat(0x0f1620,.6);
+// Shared materials for the jacket details and team patches.
+const kitTrim=mat(0xe4eff7,.65);
+const kitBadge=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide});
+const kitTextures=new Map();
+function makeKitTextures(name,level,colors){
+ const key=name;if(kitTextures.has(key))return kitTextures.get(key);
+ const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+ const hex=n=>'#'+n.toString(16).padStart(6,'0');
+ const cloth=canvas(256,256),ctx=cloth.getContext('2d');
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,256,256);
+ if(level>=4){
+  ctx.fillStyle='rgba(20,35,55,.15)';
+  const count=level>=50?9:level>=20?6:3;
+  for(let i=0;i<count;i++){const x=i*256/count;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+7,0);ctx.lineTo(x+50,256);ctx.lineTo(x+40,256);ctx.fill()}
+  if(level>=20){ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillRect(0,88,256,3);ctx.fillRect(0,96,256,2)}
+ }
+ const badge=canvas(512,256),b=badge.getContext('2d');
+ b.fillStyle=hex(colors[2]);b.beginPath();b.roundRect(8,12,496,232,28);b.fill();
+ b.fillStyle=hex(colors[1]);b.beginPath();b.roundRect(16,20,480,216,22);b.fill();
+ if(name==='Red Bull'){
+  b.fillStyle='#f9c84a';b.beginPath();b.arc(256,95,52,0,Math.PI*2);b.fill();
+  // Two opposing stylized silhouettes.
+  for(const d of [-1,1]){b.save();b.translate(256,96);b.scale(d,1);b.fillStyle='#ed2638';
+   b.beginPath();b.moveTo(12,5);b.lineTo(32,-19);b.lineTo(66,-25);b.lineTo(85,-9);b.lineTo(104,-12);b.lineTo(96,5);b.lineTo(76,11);b.lineTo(63,5);b.lineTo(72,28);b.lineTo(59,28);b.lineTo(45,10);b.lineTo(31,18);b.lineTo(17,17);b.closePath();b.fill();b.restore()}
+ }
+ b.textAlign='center';b.textBaseline='middle';b.fillStyle='#fff';
+ b.font='italic 900 '+(name.length>13?34:43)+'px Arial, sans-serif';
+ b.fillText(name.toUpperCase(),256,name==='Red Bull'?185:130,450);
+ const tex=c=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t};
+ const result=[tex(cloth),tex(badge)];kitTextures.set(key,result);return result;
+}
+
 function createRider(){legs=[];
  rider.clear();arms=[];skis=[];skiGeos=[];
  const skin=mat(0xf0c6a2),black=mat(0x0f1620,.4),red=skiMat,white=mat(0xf4f6f8),pole=mat(0xc9d0d8,.5),lens=mat(0x1a2230,.15,.4);
@@ -549,10 +581,17 @@ function createRider(){legs=[];
  // Hüfte bei y=1.2: Oberkörper und Beine bewegen sich getrennt
  upper=group(rider,0,1.2,0);lower=group(rider,0,1.2,0);
  add(upper,cap(.29,.5),jacket,0,.45,0).scale.set(1.2,1,.8);
+ for(const z of [-1,1]){
+  const patch=new THREE.Mesh(new THREE.PlaneGeometry(.40,.20),kitBadge);
+  patch.position.set(0,.47,z*.244);if(z<0)patch.rotation.y=Math.PI;upper.add(patch);
+ }
+
  const tube=(t,b,h)=>new THREE.CylinderGeometry(t,b,h,28,1,true);
  add(upper,tube(.295,.325,.36),jacket,0,.11,0).scale.set(1.2,1,.83);
  add(upper,tube(.326,.33,.05),jacketDark,0,-.07,0).scale.set(1.2,1,.83);
  add(upper,tube(.298,.298,.15),jacketDark,0,.5,0).scale.set(1.205,1,.81);
+ add(upper,tube(.325,.326,.025),kitTrim,0,-.045,0).scale.set(1.205,1,.84);
+
  add(upper,cube(.022,.55,.02),black,0,.62,-.245);
  add(upper,new THREE.SphereGeometry(.21,22,16),jacket,0,.84,.2).scale.set(1.15,1,.75);
  add(upper,cap(.15,.44),jacket,0,.66,0,Math.PI/2).scale.set(1,1,1.1);
@@ -560,13 +599,19 @@ function createRider(){legs=[];
  add(upper,new THREE.TorusGeometry(.17,.085,12,24),jacketDark,0,.94,0,0,Math.PI/2);
  add(upper,new THREE.SphereGeometry(.2,24,18),skin,0,1.15,0);
  add(upper,new THREE.SphereGeometry(.245,32,16,0,Math.PI*2,0,Math.PI*.62),helmMat,0,1.17,0);
+ // A coloured stripe follows the helmet shell.
+ {const arc=[];for(let i=0;i<=16;i++){const t=-1.38+i/16*2.76;arc.push(new THREE.Vector3(0,1.17+.249*Math.cos(t),.249*Math.sin(t)))}
+  add(upper,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arc),24,.018,8,false),kitTrim,0,0,0)}
+
  add(upper,new THREE.SphereGeometry(.25,32,3,0,Math.PI*2,Math.PI/2-.15,.3),white,0,1.17,0);
  add(upper,new THREE.SphereGeometry(.252,28,6,Math.PI*1.5-.95,1.9,Math.PI/2-.36,.72),white,0,1.17,0);
  add(upper,new THREE.SphereGeometry(.265,28,8,Math.PI*1.5-.9,1.8,Math.PI/2-.33,.66),lens,0,1.17,0);
  for(const d of [-1,1]){
   legs.push([add(lower,cap(.165,.32),pants,0,0,0),add(lower,cap(.155,.34),pants,0,0,0),add(lower,new THREE.SphereGeometry(.16,16,12),pants,0,0,0)]);add(lower,new THREE.SphereGeometry(.17,18,14),pants,d*.1,-.03,0).scale.set(1,1.1,.95);
   const ski=group(lower,d*.23,-1.06,-.2);skis.push(ski);
-  add(ski,cap(.11,.2),black,0,.16,.14,0,Math.PI/2);{const g2=sg.clone();g2.userData={base:Float32Array.from(g2.attributes.position.array)};skiGeos.push(g2);add(ski,g2,red,0,-.03,-.1)}
+  add(ski,cap(.11,.2),black,0,.16,.14,0,Math.PI/2);{const g2=sg.clone();g2.userData={base:Float32Array.from(g2.attributes.position.array)};skiGeos.push(g2);add(ski,g2,red,0,-.03,-.1);
+   for(const z of [-1.04,-.93])add(ski,cube(.105,.008,.035),kitTrim,0,.002,z)
+}
   const arm=group(upper,d*.37,.66,0);arms.push(arm);
   const ua=add(arm,cap(.122,.24),jacket,0,0,0);add(ua,new THREE.CylinderGeometry(.126,.126,.11,20,1,true),jacketDark,0,-.03,0);bone(ua,0,0,0,d*.07,-.37,.07);bone(add(arm,cap(.105,.26),jacket,0,0,0),d*.07,-.37,.07,0,-.72,0);add(arm,new THREE.SphereGeometry(.125,16,12),black,0,-.75,0);
   const st=add(arm,new THREE.CylinderGeometry(.016,.016,1.25,8),pole,0,-.95,.4,0,-.95);
@@ -688,18 +733,56 @@ let paused=true;const menu=document.getElementById('menu'),selL=document.getElem
 try{const g=JSON.parse(localStorage.getItem('snowline-grabs'));if(g&&GRABS[g[0]]&&GRABS[g[1]]){slots=g;selL.value=g[0];selR.value=g[1]}}catch{}
 document.getElementById('menuBtn').addEventListener('click',()=>{paused=true;keys={};charge=0;jumpMeterActive=false;menu.style.display='grid';if(wind)wind.gain.value=0});
 document.getElementById('play').addEventListener('click',()=>{slots=[selL.value||'Mute',selR.value||'Tail'];try{localStorage.setItem('snowline-grabs',JSON.stringify(slots))}catch{}menu.style.display='none';paused=false;audio()});
-// Skins: Jacke, Hose, Ski, Helm
-const SKINS={Gletscher:[0x1f8c91,0x1b2742,0xe03a32,0x14171c],Lava:[0xc9361f,0x1a1a1e,0xf2a01d,0x1a1a1e],Neon:[0x9be22d,0x2a2f3a,0xff3fa4,0xf4f6f8],Nacht:[0x1b1f2a,0x11141b,0x35c8ff,0x2b3140],Sonne:[0xf0b323,0x4a3526,0x1f7a6d,0xf4f6f8],Beere:[0x8a2f7a,0xd8d2c4,0x3b2a6b,0x8a2f7a]};
-'Polar,Aurora,Magma,Jade,Saphir,Koralle,Minze,Flieder,Bernstein,Orkan,Kobalt,Limette,Rubin,Lagune,Pfirsich,Gewitter,Smaragd,Himbeere,Ozean,Safran,Orchidee,Kupfer,Nebel,Tanne,Komet,Mango,Indigo,Salbei,Flamme,Eisvogel,Kirsche,Moos,Plasma,Honig,Dämmerung,Pinguin,Vulkan,Azur,Zimt,Galaxie,Kiwi,Purpur,Lachs,Titan,Phönix,Enzian,Edelweiß,Gamsbart,Streif,Hahnenkamm'.split(',').forEach((n,i)=>{const h=(i*.618+.05)%1,c=(dh,sa,l)=>new THREE.Color().setHSL((h+dh)%1,sa,l).getHex();
- SKINS[n]=[c(0,.75,.5),c(i%3?.55:.08,.35,i%4?.18:.75),c(.33+(i%5)*.08,.85,.55),c(i%2?0:.5,.5,i%3?.2:.85)]});
+
+// Jacket, trousers, skis and helmet. Brand-inspired designs are unofficial.
+const SKINS={},SKIN_LEVEL={};
+function defineSkin(name,level,colors){SKINS[name]=colors;SKIN_LEVEL[name]=level}
+[
+ ['Gletscher',1,0x1f8c91,0x1b2742,0xe03a32,0x14171c],
+ ['Lava',2,0xc9361f,0x1a1a1e,0xf2a01d,0x1a1a1e],
+ ['Neon',4,0x9be22d,0x2a2f3a,0xff3fa4,0xf4f6f8],
+ ['Nacht',6,0x1b1f2a,0x11141b,0x35c8ff,0x2b3140],
+ ['Sonne',8,0xf0b323,0x4a3526,0x1f7a6d,0xf4f6f8],
+ ['Beere',10,0x8a2f7a,0xd8d2c4,0x3b2a6b,0x8a2f7a],
+ ['Atomic',12,0xe62b35,0x23252b,0xffffff,0x242631],
+ ['Salomon',15,0x1b252e,0x344452,0xc8f343,0x111922],
+ ['Rossignol',18,0xf2f3f5,0x25282c,0xe32636,0xc92938],
+ ['Red Bull',20,0x173b87,0x12244c,0xf0c43c,0x244b9e],
+ ['Head',24,0xffc42b,0x20242d,0xe7e9ef,0x252a33],
+ ['K2',28,0x193e6b,0x152338,0xffc638,0x235c98],
+ ['Völkl',32,0x1674ad,0x162638,0x7be6ff,0x1f507c],
+ ['Fischer',36,0xb9ed27,0x20252d,0xffec39,0x252b30],
+ ['Nordica',40,0xeeeef1,0x25232b,0xe32636,0x25232b],
+ ['Blizzard',44,0xd72432,0x20252b,0xf2f1e8,0x20252b],
+ ['Dynastar',48,0x253d69,0x101c32,0xe64b38,0x263e6b],
+ ['Elan',52,0x56b62d,0x1b332a,0xb7f035,0x163d28],
+ ['Oakley',56,0x222836,0x111722,0xff6a28,0x343e50],
+ ['POC',60,0xf06b24,0x282c35,0xffffff,0xef722a],
+ ['Alpine Racing',65,0x1b69d2,0x15213c,0xffce36,0x192c55],
+ ['Summit Pro',75,0x8d51c8,0x211c38,0x65eaff,0x6232a0],
+ ['Gold Edition',85,0xe4af32,0x2b2117,0xffe6a3,0x604219],
+ ['Aurora Elite',100,0x1fbcac,0x19203e,0xd388ff,0x50e3c2]
+].forEach(([n,l,...c])=>defineSkin(n,l,c));
+// Keep the older colour designs available at later levels.
+'Polar,Aurora,Magma,Jade,Saphir,Koralle,Minze,Flieder,Bernstein,Orkan,Kobalt,Limette,Rubin,Lagune,Pfirsich,Gewitter,Smaragd,Himbeere,Ozean,Safran,Orchidee,Kupfer,Nebel,Tanne,Komet,Mango,Indigo,Salbei,Flamme,Eisvogel,Kirsche,Moos,Plasma,Honig,Dämmerung,Pinguin,Vulkan,Azur,Zimt,Galaxie,Kiwi,Purpur,Lachs,Titan,Phönix,Enzian,Edelweiß,Gamsbart,Streif,Hahnenkamm'.split(',').forEach((n,i)=>{
+ const h=(i*.618+.05)%1,c=(dh,sa,l)=>new THREE.Color().setHSL((h+dh)%1,sa,l).getHex();
+ defineSkin(n,105+i*3,[c(0,.75,.5),c(i%3?.55:.08,.35,i%4?.18:.75),c(.33+(i%5)*.08,.85,.55),c(i%2?0:.5,.5,i%3?.2:.85)]);
+});
 const skinSel=document.getElementById('skinSel');
 skinSel.innerHTML=Object.keys(SKINS).map(n=>`<option>${n}</option>`).join('');
-function applySkin(n){const c=SKINS[n]||SKINS.Gletscher;[jacket,pants,skiMat,helmMat].forEach((m,i)=>m.color.set(c[i]));jacketDark.color.copy(jacket.color).multiplyScalar(.72)}
+function applySkin(n){
+ if(!SKINS[n])n='Gletscher';
+ const c=SKINS[n];[jacket,pants,skiMat,helmMat].forEach((m,i)=>m.color.set(c[i]));
+ jacketDark.color.copy(jacket.color).multiplyScalar(.72);kitTrim.color.set(c[2]);
+ const [cloth,badge]=makeKitTextures(n,SKIN_LEVEL[n],c);
+ if(jacket.map!==cloth){jacket.map=cloth;jacket.needsUpdate=true}
+ if(kitBadge.map!==badge){kitBadge.map=badge;kitBadge.needsUpdate=true}
+}
 try{const n=localStorage.getItem('snowline-skin');if(SKINS[n])skinSel.value=n}catch{}
 applySkin(skinSel.value);
 skinSel.addEventListener('change',()=>{applySkin(skinSel.value);try{localStorage.setItem('snowline-skin',skinSel.value)}catch{}});
 // 500 XP pro Spielerlevel. Die Belohnung am Ziel sinkt mit dem Spielerlevel.
-const XPL=500,SK=Object.keys(SKINS),need=i=>i?i*5:1,el=i=>document.getElementById(i);
+const XPL=500,SK=Object.keys(SKINS),need=i=>SKIN_LEVEL[SK[i]]||1,el=i=>document.getElementById(i);
 let xp=0,view,model,cam,stage,shown;const thumb={};
 function shoot(n,a,size){applySkin(n);model.rotation.y=a;view.setSize(size,size,false);view.render(stage,cam);applySkin(skinSel.value)}
 function openRoad(){el('roadBox').hidden=false;
