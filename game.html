@@ -525,7 +525,7 @@ function buildPark(type){
  goal=-z+15;flags(goal+30);scenery(goal+30);finishGate(-goal);
  if(course.trees)forest(parkObjects,Array.from({length:50},(_,i)=>[(i%2?1:-1)*(13+Math.random()*5),-10-i*9,.6+Math.random()*.45]));
 }
-let upper,lower,arms=[],skis=[],skiGeos=[],skiBend=0;
+let upper,lower,arms=[],skis=[],skiGeos=[];
 let legs=[],bend=.1,sq=0,sqv=0,slip=0,skid=0,pitch=0;
 const qe=new THREE.Quaternion(),vv=new THREE.Vector3(),qb=new THREE.Quaternion(),qc=new THREE.Quaternion(),qd=new THREE.Quaternion(),AX=new THREE.Vector3(1,0,0),AZ=new THREE.Vector3(0,0,1),UP=new THREE.Vector3(0,1,0),dir=new THREE.Vector3();
 function bone(m,ax,ay,az,bx,by,bz){m.position.set((ax+bx)/2,(ay+by)/2,(az+bz)/2);m.quaternion.setFromUnitVectors(UP,dir.set(bx-ax,by-ay,bz-az).normalize())}
@@ -684,13 +684,6 @@ const ring=new THREE.Mesh(new THREE.RingGeometry(.85,1,48).rotateX(-Math.PI/2),n
 const SP=50,spk=new Float32Array(SP*3).fill(-999),spv=new Float32Array(SP*3),sparks=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(spk,3)),new THREE.PointsMaterial({color:0xffb347,size:.12,transparent:true,depthWrite:false}));sparks.frustumCulled=false;scene.add(sparks);let spi=0;
 function sparkUpdate(dt){if(grind)for(let k=0;k<2;k++){const i=spi*3;spk[i]=x+(Math.random()-.5)*.3;spk[i+1]=y+.15;spk[i+2]=z;spv[i]=(Math.random()-.5)*3;spv[i+1]=1.5+Math.random()*3;spv[i+2]=1+Math.random()*3;spi=(spi+1)%SP}
  for(let i=0;i<SP*3;i+=3){spv[i+1]-=9*dt;spk[i]+=spv[i]*dt;spk[i+1]+=spv[i+1]*dt;spk[i+2]+=spv[i+2]*dt;if(spk[i+1]<y-1&&spk[i+1]>-900)spk[i+1]=-999}sparks.geometry.attributes.position.needsUpdate=true}
-// Skibiegung beim Butter: Ende hebt sich wie ein Bogen ab, Spitze liegt flach im Schnee, leichtes Federn
-function bendSkis(){const a=Math.min(1,Math.abs(bp)/.14);if(a<.003&&!skiBend)return;skiBend=a>=.003;
- const nb=bp<0,big=nb?1.11:1.59,sm=nb?1.59:1.11,wob=1+(bT>.05?.09*Math.sin(performance.now()*.018):0);
- for(const g of skiGeos){const B=g.userData.base,P=g.attributes.position;
-  for(let i=0;i<P.count;i++){const d=B[i*3+2]-.24,t=Math.max(0,(nb?d:-d)),n=Math.max(0,(nb?-d:d));
-   P.setY(i,B[i*3+1]+a*(.85*wob*(t/big)*(t/big)+(nb?.19:.15)*(n/sm)*(n/sm)))}
-  P.needsUpdate=true;g.computeVertexNormals()}}
 let paused=true;const menu=document.getElementById('menu'),selL=document.getElementById('grabL'),selR=document.getElementById('grabR');
 try{const g=JSON.parse(localStorage.getItem('snowline-grabs'));if(g&&GRABS[g[0]]&&GRABS[g[1]]){slots=g;selL.value=g[0];selR.value=g[1]}}catch{}
 document.getElementById('menuBtn').addEventListener('click',()=>{paused=true;keys={};charge=0;jumpMeterActive=false;menu.style.display='grid';if(wind)wind.gain.value=0});
@@ -859,7 +852,7 @@ function frame(){
  setText(runEl,time.toFixed(1)+' s · noch '+Math.max(0,Math.round(goal+z))+' m');
  const ox=x;
  butter=!!(keys.KeyF||keys.KeyV)&&!air&&!grind&&fallen<=0&&!done;
- if(butter){bT+=dt;bRot-=steer*6*dt;bNose=!!(keys.KeyV||down('ArrowUp','KeyW'));say((bNose?'Nose':'Tail')+' Butter')}
+ if(butter){bT+=dt;bRot-=steer*6*dt;bNose=!!keys.KeyV;say((bNose?'Nose':'Tail')+' Butter')}
  else if(bT){if(bT>.25&&fallen<=0){const deg=Math.round(Math.abs(bRot)/Math.PI)*180,pts=Math.round(bT*150+Math.abs(bRot)*80),name=(deg?deg+'° ':'')+(bNose?'Nose':'Tail')+' Butter';addScore(pts);say(name+'  +'+pts);popup(name+'<br>+'+pts)}stance+=Math.round(bRot/Math.PI)*Math.PI;bRot-=Math.round(bRot/Math.PI)*Math.PI;bT=0}
  if(!butter&&bRot)bRot*=Math.exp(-12*dt);
  if(air&&keys.KeyG)shT+=dt;
@@ -897,10 +890,12 @@ function frame(){
  const lie=fallen>.3;
  pose.rotation.order='YXZ';
  if(lie){pose.rotation.set(1.45,stance+.5,.25);vv.set(0,0,0)}else{const cork=Math.min(1,Math.abs(spin)/1.2)*Math.min(1,Math.abs(flip)/1.2),lean=cork*1.0*Math.abs(Math.sin(flip/2))*(spin<0?-1:1),yaw=stance+bRot+(grind?rot:0);
-  bp+=((butter?(bNose?-.14:.14):0)-bp)*ease(12);
+  bp+=((butter?(bNose?-.25:.25):0)-bp)*ease(10);
   pose.quaternion.setFromAxisAngle(UP,yaw).multiply(qb.setFromAxisAngle(AX,bp+press)).multiply(qc.setFromAxisAngle(AZ,lean)).multiply(qd.setFromAxisAngle(AX,flip)).multiply(qe.setFromAxisAngle(UP,spin));
-  const c=Math.cos(bp),sn=Math.sin(bp),pz=-.06;vv.set(0,-1.16-(-1.16*c-pz*sn),pz-(-1.16*sn+pz*c)).applyAxisAngle(UP,yaw)}
- pb+=((lie?.4:1.2)-pb)*ease(14);pose.position.set(vv.x,pb+vv.y,vv.z);bendSkis();
+  // Rotate around the loaded end of each ski, keeping the contact point fixed.
+  const c=Math.cos(bp),sn=Math.sin(bp),py=-1.17,pz=bp<0?-1.45:.85;
+  vv.set(0,py*(1-c)+pz*sn,pz*(1-c)-py*sn).applyAxisAngle(UP,yaw)}
+ pb+=((lie?.4:1.2)-pb)*ease(14);pose.position.set(vv.x,pb+vv.y,vv.z);
  sw+=((air&&keys.KeyG?1:0)-sw)*ease(10);
  tw+=((air&&!lie?THREE.MathUtils.clamp(sv*.045,-.5,.5):0)-tw)*ease(10);
  sqv+=(-sq*120-sqv*15)*dt;sq=THREE.MathUtils.clamp(sq+sqv*dt,-.05,.4);
