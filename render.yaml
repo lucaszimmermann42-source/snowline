@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: snowline-multiplayer
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SNOWLINE_REQUIRE_DB
+        value: "1"
