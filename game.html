@@ -2004,7 +2004,9 @@ function mpNotice(t){mpStatus.textContent=t}
 function mpParkName(id){return [...sel.options].find(o=>o.value===id)?.textContent||id||'Park wird gewählt'}
 async function mpApi(path,data){
  const res=await fetch(path,data===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
- const result=await res.json();if(!res.ok)throw Error(result.error||'Server nicht erreichbar');return result;
+ const result=await res.json();
+ if(!res.ok){const e=Error(result.error||'Server nicht erreichbar');e.sessionEnded=res.status===404&&path==='/api/state';throw e}
+ return result;
 }
 function mpControls(){
  const joined=!!mpSession;
@@ -2078,12 +2080,21 @@ function mpSnapshot(){
   uq:upper.quaternion.toArray(),lq:lower.quaternion.toArray(),uy:upper.position.y,ly:lower.position.y,
   arms:arms.map(a=>a.quaternion.toArray()),skis:skis.map(s=>s.quaternion.toArray()),bf:bflex,cf:Math.min(1,Math.abs(inc)/.85)};
 }
+let mpLastSuccess=0,mpFailures=0;
 async function mpSend(){
  if(!mpSession||mpSending)return;
  const session=mpSession;mpSending=true;
- try{await mpApi('/api/state',{session,state:mpSnapshot()})}
- catch(e){if(mpSession===session){mpDisconnect(false);mpNotice('Verbindung zur Lobby beendet.')}}
- finally{mpSending=false}
+ try{
+  await mpApi('/api/state',{session,state:mpSnapshot()});
+  if(mpSession===session){mpLastSuccess=Date.now();mpFailures=0}
+ }catch(e){
+  if(mpSession===session){
+   mpFailures++;
+   if(e.sessionEnded||Date.now()-mpLastSuccess>120000){
+    mpDisconnect(false);mpNotice('Lobby-Verbindung beendet. Bitte erneut beitreten.');
+   }else if(mpFailures>=3)mpNotice('Verbindung unterbrochen. Neuer Versuch …');
+  }
+ }finally{mpSending=false}
 }
 function mpDisconnect(notify=true){
  const old=mpSession;mpSession=null;mpRoom=null;
@@ -2101,13 +2112,14 @@ async function mpJoin(mode,room){
    await mpApi('/api/leave',{session:result.session});
    throw Error('Dieser Park ist noch gesperrt. Spiele zuerst die vorherigen Parks.');
   }
-  mpSession=result.session;mpRoom=result.room;
+  mpSession=result.session;mpRoom=result.room;mpLastSuccess=Date.now();mpFailures=0;
   if(parkId!==mpRoom.park)window.dispatchEvent(new CustomEvent('snowline:park',{detail:mpRoom.park}));
   mpEvents=new EventSource('/api/events?session='+encodeURIComponent(mpSession));
   mpEvents.addEventListener('room',e=>{mpRoom=JSON.parse(e.data);mpRoomLabel();mpControls()});
   mpEvents.addEventListener('peers',e=>mpPeers(JSON.parse(e.data)));
   mpEvents.addEventListener('closed',()=>{mpDisconnect(false);mpNotice('Lobby wurde beendet.')});
   mpEvents.onerror=()=>{if(mpSession)mpNotice('Verbindung wird wiederhergestellt …')};
+  mpEvents.onopen=()=>{if(mpSession===result.session)mpRoomLabel()};
   mpRoomLabel();
  }catch(e){mpNotice(e.message||'Beitritt fehlgeschlagen.')}
  finally{mpBusy=false;mpControls()}
@@ -2159,43 +2171,12 @@ document.getElementById('mpBoardDetails').addEventListener('toggle',()=>{if(docu
 addEventListener('beforeunload',()=>{
  if(mpSession)navigator.sendBeacon('/api/leave',new Blob([JSON.stringify({session:mpSession})],{type:'application/json'}));
 });
-/* Multiplayer über claude.ai room */
-let net=null;
-const others=()=>net?net.peers().filter(p=>!p.sameTab&&typeof p.presence.l==='string'):[];
-const short=o=>JSON.parse(JSON.stringify(o,(k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v));
-function netRefresh(){
- const all=others();
- document.querySelectorAll('[data-mp-join]').forEach(b=>{const id=b.dataset.mpJoin,in_=all.filter(p=>p.presence.l===id);b.textContent='Lobby '+id.slice(-1)+' · '+(in_.length+(mpRoom?.id===id?1:0))+'/8'+(in_[0]?' · '+mpParkName(in_[0].presence.park):'')});
- if(!mpRoom)return;
- const mine=all.filter(p=>p.presence.l===mpRoom.key);
- mpPeers(mine.filter(p=>p.presence.park===mpRoom.park&&p.presence.s).map(p=>({id:p.peer,name:String(p.presence.name||'Rider').slice(0,20),state:p.presence.s})));
- mpRoom.count=mine.length+1;mpRoomLabel();mpControls();
-}
-mpJoin=async function(mode,id){
- if(!mpOnline||mpSession)return;
- const name=mpNameEl.value.trim().slice(0,20)||'Rider';mpNameEl.value=name;mpStore('snowline-player-name',name);
- let code=mode==='create'?String(Math.floor(100000+Math.random()*900000)):mpCodeEl.value.trim();
- const key=mode==='public'?id:'p-'+code,there=others().filter(p=>p.presence.l===key);
- if(mode==='code'&&!there.length){mpNotice('Keine Lobby mit diesem Code gefunden.');return}
- if(there.length>=8){mpNotice('Lobby ist voll.');return}
- const park=there[0]?.presence.park||parkId;
- if(!parkUnlocked(park)){mpNotice('Dieser Park ist noch gesperrt.');return}
- mpRoom={id:key,key,public:mode==='public',code,park,count:1,capacity:8};mpSession=key;
- if(parkId!==park)window.dispatchEvent(new CustomEvent('snowline:park',{detail:park}));
- net.presence({l:key,park,name,s:null});mpControls();netRefresh();
-};
-mpDisconnect=function(){mpSession=null;mpRoom=null;net?.presence({l:null,park:null,s:null});mpClearRiders();mpControls();netRefresh()};
-mpSend=async function(){if(mpSession)net.presence({s:short(mpSnapshot())}).catch(()=>{})};
-mpSubmitScore=()=>mpLoadBoard();
-mpNotice('Verbinde …');
-(async()=>{
- net=await window.claude?.use('room');
- if(!net){mpNotice('Multiplayer ist hier nicht verfügbar.');return}
- net.onPeers(netRefresh,()=>mpNotice('Verbindung unterbrochen.'));
- mpOnline=true;mpNotice('Verbunden. Wähle eine Lobby.');mpControls();netRefresh();
- setInterval(mpSend,150);
-})();
-mpLoadBoard();
+// Use the Snowline server on the same origin for lobbies and rider updates.
+setInterval(mpSend,200);
+setInterval(mpLobbies,5000);
+mpControls();
+if(location.protocol==='http:'||location.protocol==='https:')mpLobbies();
+else{mpNotice('Multiplayer startet über den Snowline-Server.');mpLoadBoard()}
 
 // First-park tutorial. Steps advance as the rider performs the actions.
 const tutorialPanel=document.getElementById('tutorial');

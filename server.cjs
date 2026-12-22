@@ -4,6 +4,7 @@ const path=require('node:path');
 const crypto=require('node:crypto');
 const PORT=Number(process.env.PORT)||8080;
 const PARKS=new Set(['alpine','forest','glacier','sunset','night','bigair','mega','powder','fir','icefield','suncrest','railvalley','moonlight','alpineflow','tankyard','summit','eagle']);
+for(let i=18;i<=100;i++)PARKS.add('tour'+String(i).padStart(3,'0'));
 const DATA=process.env.SNOWLINE_DATA||path.join(__dirname,'leaderboards.json');
 let db=null;
 async function initDatabase(){
@@ -77,7 +78,7 @@ const server=http.createServer(async(req,res)=>{
    if(p.stream)p.stream.end();
    res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive'});
    p.stream=res;p.seen=Date.now();rooms.get(p.room).dirty=true;emit(res,'room',roomInfo(rooms.get(p.room)));
-   req.on('close',()=>{if(p.stream===res)p.stream=null});return;
+   res.on('close',()=>{if(p.stream===res)p.stream=null});return;
   }
   if(req.method==='POST'&&route==='/api/state'){
    const b=await body(req),p=sessions.get(b.session);if(!p)return json(res,404,{error:'Sitzung beendet'});
@@ -113,7 +114,10 @@ const server=http.createServer(async(req,res)=>{
 });
 setInterval(()=>{
  const now=Date.now();
- for(const [id,p] of sessions)if(now-p.seen>30000)remove(id);
+ for(const [id,p] of sessions){
+  if(p.stream&&!p.stream.destroyed&&!p.stream.writableEnded)continue;
+  if(now-p.seen>120000)remove(id);
+ }
  for(const r of rooms.values()){
   if(!r.dirty)continue;
   for(const p of r.players.values())if(p.stream){
@@ -123,5 +127,11 @@ setInterval(()=>{
   r.dirty=false;
  }
 },200);
+// Keep event streams open while the game is idle or a browser tab is in the background.
+setInterval(()=>{
+ for(const p of sessions.values()){
+  if(p.stream&&!p.stream.destroyed&&!p.stream.writableEnded)p.stream.write(': keepalive\n\n');
+ }
+},15000).unref();
 initDatabase().then(()=>server.listen(PORT,'0.0.0.0',()=>console.log('SNOWLINE läuft auf http://localhost:'+PORT)))
  .catch(e=>{console.error('Datenbank konnte nicht gestartet werden:',e.message);process.exit(1)});

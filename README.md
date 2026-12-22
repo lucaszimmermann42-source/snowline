@@ -1,42 +1,34 @@
-# SNOWLINE kostenlos in der Cloud
+# SNOWLINE Multiplayer
 
-Nach der Einrichtung läuft der Multiplayer bei Render. Dein PC kann aus sein.
-Das Paket nutzt Render Free für das Spiel und Neon Free für die Ranglisten.
+## Lokal starten
 
-## Einmalige Einrichtung
+Node.js 18 oder neuer installieren. Im Projektordner ausführen
 
-1. Erstelle ein kostenloses Projekt bei https://console.neon.tech/ .
-   Kopiere die angezeigte PostgreSQL-Verbindungszeichenfolge (Connection string).
-2. Entpacke dieses ZIP. Lade die Dateien in den Hauptordner eines
-   GitHub-Repositories. `render.yaml` und `package.json` müssen dort liegen.
-3. Öffne https://dashboard.render.com/ und erstelle einen Blueprint aus dem
-   Repository. Trage bei der Abfrage `DATABASE_URL` die Zeichenfolge von Neon ein.
-   Veröffentliche sie nicht im Repository.
-4. Prüfe, dass der Webservice den Plan **Free** verwendet, und starte das Deploy.
-5. Teile die von Render angezeigte öffentliche URL mit deinen Freunden.
+    npm install
+    npm start
 
-## Betrieb
+Danach http://localhost:8080 öffnen. Die HTML-Datei allein und GitHub Pages
+stellen keinen Multiplayer-Server bereit. Alle Spieler müssen dieselbe
+Server-URL öffnen. Für lokale Tests können zwei Browserfenster verwendet werden.
 
-Render Free schläft nach 15 Minuten ohne eingehende Anfragen ein. Der erste
-Aufruf kann etwa eine Minute dauern. Lobbys werden bei einem Neustart geleert.
-Die Ranglisten werden in Neon gespeichert und bleiben erhalten.
+## Online betreiben
 
-Beide Anbieter haben kostenlose Nutzungsgrenzen. Render gewährt 750 freie
-Instanzstunden pro Monat je Workspace. Neon Free hat eigene Speicher- und
-Rechenlimits. Bei Überschreitung kann der Dienst pausieren. Prüfe die aktuellen
-Tarife, bevor du auf einen kostenpflichtigen Plan wechselst.
+Das Repository bei Render als Blueprint mit render.yaml bereitstellen.
+Für dauerhafte Ranglisten DATABASE_URL im Render-Dashboard setzen.
+Der Server muss laufen, damit Lobbys und Rider-Positionen übertragen werden.
+Lobbys werden bei einem Serverneustart geleert. Bei leerem DATABASE_URL
+verwendet der lokale Server eine JSON-Datei für Ranglisten. Das Render-Setup
+fordert mit SNOWLINE_REQUIRE_DB=1 eine Datenbankverbindung an.
 
-Die 3D-Bibliothek wird über ein CDN geladen. Alle Spieler benötigen Internet.
-Dieses Paket ist vorbereitet und wurde noch nicht online bereitgestellt.
+## Multiplayer
 
-## Lokal testen
+Es gibt zwei öffentliche Lobbys und private Lobbys mit Code. Die erste Person
+legt den Park fest. Andere müssen diesen Park bereits freigeschaltet haben.
+Die Verbindung verwendet den Snowline-Server derselben URL.
 
-Mit Node.js 18 oder neuer `npm install` und `npm start` ausführen.
-Ohne DATABASE_URL und ohne SNOWLINE_REQUIRE_DB=1 verwendet der Server lokal
-eine JSON-Datei für die Ranglisten.
+## Prüfung
 
-## Dokumentation
+    npm test
 
-- https://render.com/docs/free
-- https://render.com/docs/blueprint-spec
-- https://neon.com/docs/introduction/plans
+Der lokale Test startet einen temporären Server und prüft Lobby-Beitritt,
+Rider-Updates und Ranglisten. Er benötigt keine Datenbank.

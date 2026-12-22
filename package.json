@@ -2,7 +2,14 @@
   "name": "snowline-multiplayer",
   "version": "1.0.0",
   "private": true,
-  "scripts": { "start": "node server.cjs" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "pg": "^8.13.0" }
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node test-multiplayer.cjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
 }
