@@ -905,7 +905,7 @@ function createRider(){legs=[];
  // Hüfte bei y=1.2: Oberkörper und Beine bewegen sich getrennt
  upper=group(rider,0,1.2,0);lower=group(rider,0,1.2,0);
  // Figur nach Modellfoto: weite Jacke, Schlauchschal, großer Helm, breite Brille
- const prof=[[.29,-.14],[.35,-.07],[.33,.1],[.37,.42],[.385,.6],[.34,.75],[.21,.85],[.12,.89]];
+ const prof=[[.36,-.36],[.43,-.25],[.39,.08],[.37,.42],[.385,.6],[.34,.75],[.21,.85],[.12,.89]];
  const lathe=(pts,m,k=1,a=0,len=Math.PI*2)=>{const o=add(upper,new THREE.LatheGeometry(pts.map(([r,y])=>new THREE.Vector2(r*k,y)),32,a,len),m,0,0,0);o.scale.set(1.12,1,.8);return o};
  lathe(prof,jacket);
  lathe(prof.slice(4),jacketDark,1.012);
@@ -928,11 +928,13 @@ function createRider(){legs=[];
  add(upper,new THREE.SphereGeometry(.283,32,10,-.15,Math.PI+.3,Math.PI*.5,Math.PI*.2),helmMat,0,1.19,0);
  add(upper,new THREE.SphereGeometry(.292,28,8,Math.PI*1.5-1.15,2.3,Math.PI*.47,Math.PI*.21),black,0,1.19,0);
  add(upper,new THREE.SphereGeometry(.305,28,8,Math.PI*1.5-1.02,2.04,Math.PI*.49,Math.PI*.17),lensMat,0,1.19,0);
+ // Helm-Lüftung und lockere Kapuze
  for(const x of [-.07,.07])add(upper,cube(.07,.025,.02),black,x,1.38,-.215,0,-.8);
+ add(upper,new THREE.SphereGeometry(.25,24,16),jacket,0,.79,.24).scale.set(1.15,.85,.75);
  // Hosenbund, seitliche Nähte und ergonomische Knie-/Schienbein-Panels
  add(lower,new THREE.CylinderGeometry(.3,.32,.16,24),pants,0,-.015,0);
  for(const d of [-1,1]){
-  {const thigh=add(lower,cap(.175,.26),pants,0,0,0),shin=add(lower,new THREE.CylinderGeometry(.215,.17,.54,20),pants,0,0,0),knee=add(lower,new THREE.SphereGeometry(.155,18,12),pants,0,0,0);
+  {const thigh=add(lower,cap(.22,.26),pants,0,0,0),shin=add(lower,new THREE.CylinderGeometry(.235,.245,.56,20),pants,0,0,0),knee=add(lower,new THREE.SphereGeometry(.215,18,12),pants,0,0,0);
    add(thigh,cube(.08,.22,.23),pants,d*.17,.06,0);add(thigh,cube(.09,.05,.25),jacketDark,d*.17,.17,0);legs.push([thigh,shin,knee])}
   const bootStart=lower.children.length;
   // Sichtbare, separate Skischuhschale mit Schnallen
@@ -951,8 +953,8 @@ function createRider(){legs=[];
    for(const z of [-1.04,-.93])add(ski,cube(.105,.008,.035),kitTrim,0,.002,z)
 }
   const arm=group(upper,d*.37,.66,0);arms.push(arm);
-  const sleeve=add(arm,cap(.16,.17),jacketDark,0,0,0);
-  const fore=add(arm,cap(.14,.17),jacket,0,0,0);
+  const sleeve=add(arm,cap(.18,.17),jacketDark,0,0,0);
+  const fore=add(arm,cap(.165,.17),jacket,0,0,0);
   const cuff=add(arm,new THREE.CylinderGeometry(.115,.11,.13,18),black,0,0,0);
   const hand=group(arm,0,-.74,0);
   add(hand,new THREE.SphereGeometry(.115,20,14),black,0,0,0);
@@ -1043,7 +1045,7 @@ function animate(g1,g2,k){
  const sa=GRAB_STYLE[slots[0]],sb=GRAB_STYLE[slots[1]];
  const style=n=>(sa[n]*gl+sb[n]*gr)/sum;
  upper.position.y=-bend-g*.035;
- upper.rotation.set(-.12-g*.76-bend*1.3-motionTuck*.3+motionLand*.18,
+ upper.rotation.set(-.22-g*.76-bend*1.8-motionTuck*.3+motionLand*.18,
   mix('roll')*.6+style(1)-sw*.4+tw+motionBank*.12,style(0)*.55);
  lower.position.y=upper.position.y+g*.45;
  lower.rotation.set(mix('pitch')+motionTuck*.1-motionLand*.08,
@@ -1354,7 +1356,7 @@ const snowfall=new THREE.Points(flakeGeo,new THREE.PointsMaterial({color:0xfffff
 function effects(dt){
  for(let i=0;i<FN*3;i+=3){flake[i+1]-=dt*2;flake[i+2]+=dt*v*.3;if(flake[i+1]<-9)flake[i+1]=9;if(flake[i+2]>20)flake[i+2]=-20}
  flakeGeo.attributes.position.needsUpdate=true;snowfall.position.copy(camera.position);
- const fov=58+(cameraEffects?Math.max(0,v-10)*.9+kick+tka*3:0);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*4);camera.updateProjectionMatrix()}
+ const fov=64+(cameraEffects?Math.max(0,v-10)*.9+kick+tka*3:0);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*4);camera.updateProjectionMatrix()}
  if(wind){const carve=air?0:Math.abs(turn);wind.gain.value=muted||done?0:.012+v*.0013+carve*.025;windF.frequency.value=400+v*40+carve*900}
  updateRideAudio(dt);
 }
@@ -1817,15 +1819,15 @@ function frame(){
   vv.set(0,0,0);
  }else{const corkGoal=air?THREE.MathUtils.clamp(sv/5,-1,1)*Math.min(1,Math.abs(fv)/4):0;
   corkLean+=(corkGoal-corkLean)*ease(7);
-  const lean=corkLean*.85*Math.sin(flip/2),yaw=stance+bRot+(grind?rot:0);
+  const lean=flip?0:corkLean*.85*Math.sin(flip/2),yaw=stance+bRot+(grind?rot:0);
   bp+=((butter?(bNose?-.25:.25):0)-bp)*ease(10);
   pose.quaternion.setFromAxisAngle(UP,yaw).multiply(qb.setFromAxisAngle(AX,bp+press)).multiply(qc.setFromAxisAngle(AZ,lean)).multiply(qd.setFromAxisAngle(AX,flip)).multiply(qe.setFromAxisAngle(UP,spin));
   // Cork / Misty wie ein Cork 7: eine einzige durchgehende Drehung um eine gekippte Achse
-  const off=Math.min(1,Math.abs(spin)/.6)*Math.min(1,Math.abs(flip)/.3);
+  const off=0; // Cork/Misty: voller Back-/Frontflip mit Drehung (Basis-Rotation oben)
   if(off>0&&flip>0){
    const p=airSequence?airSequence.t/airSequence.duration:null,
-    fade=p===null?1-motionLand:Math.min(1,Math.sin(Math.PI*Math.min(1,p))*1.8),
-    tiltA=.98*Math.max(0,fade),
+    fade=p===null?1-motionLand:Math.min(1,Math.sin(Math.PI*Math.min(1,p))*2.4),
+    tiltA=1.18*Math.max(0,fade),
     axis=new THREE.Vector3(0,Math.cos(tiltA),Math.sign(flip)*Math.sin(tiltA)),
     cork=new THREE.Quaternion().setFromAxisAngle(UP,yaw)
      .multiply(qb.setFromAxisAngle(AX,bp+press))
@@ -1836,8 +1838,8 @@ function frame(){
   if(off>0&&flip<0){
    const f=Math.abs(flip)/(Math.PI*2),
     p=airSequence?airSequence.t/airSequence.duration:f-Math.floor(f),
-    dive=2.75*Math.sin(Math.PI*Math.pow(Math.min(1,p),.75)),
-    axis=new THREE.Vector3(-1,0,-.45*Math.sign(spin)).normalize(),
+    dive=2.95*Math.pow(Math.max(0,Math.sin(Math.PI*Math.pow(Math.min(1,p),.68))),.8),
+    axis=new THREE.Vector3(-1,0,-.75*Math.sign(spin)).normalize(),
     misty=new THREE.Quaternion().setFromAxisAngle(UP,yaw)
      .multiply(qb.setFromAxisAngle(AX,bp+press))
      .multiply(qc.setFromAxisAngle(axis,dive))
@@ -1887,6 +1889,8 @@ function frame(){
  });
  const hx=Math.sin(head+routeHeading)*.6,hz=-Math.cos(head+routeHeading)*.6,pa=lie?0:air?THREE.MathUtils.clamp(Math.atan2(vy,Math.max(v,1))*.55,-.7,.7):Math.atan((surface(x+hx,z+hz)-surface(x-hx,z-hz))/1.2);
  pitch+=(pa-pitch)*ease(10);rider.rotation.x=pitch;
+ // Weiches Carven: der Fahrer legt sich in die Kurve
+ rider.rotation.z+=((air||lie||grind?0:-THREE.MathUtils.clamp(turn*.3,-.42,.42))-rider.rotation.z)*ease(6);
  if(lie){
   const flail=Math.exp(-crashAge*2.7),wave=Math.sin(crashAge*19)*flail;
   skis[0].rotation.y=.22+wave*.18;skis[1].rotation.y=-.22-wave*.12;
@@ -1906,9 +1910,9 @@ function frame(){
  const floor=terrainHeight(x,z);
  tka+=((air&&(Math.abs(flip)>.5||Math.abs(spin)>1.2)?1:0)-tka)*ease(3);cr+=((air?THREE.MathUtils.clamp(sv*.012,-.1,.1):0)-cr)*ease(4);
  const fx=Math.sin(head*.75+routeHeading),fz=-Math.cos(head*.75+routeHeading);
- const camX=x-fx*(5.4+tka*1.4),camZ=z-fz*(5.4+tka*1.4);
-  const camY=Math.max(floor+2.3,y+2.35,surface(camX,camZ)+1.15);
-  camera.position.lerp(camTarget.set(camX,camY,camZ),ease(air?5:9));
+ const camX=x-fx*(4.1+tka*1.6),camZ=z-fz*(4.1+tka*1.6);
+  const camY=Math.max(floor+1.6,y+1.65,surface(camX,camZ)+.9);
+  camera.position.lerp(camTarget.set(camX,camY,camZ),ease(air?3.5:7));
  if(cameraEffects&&(shake>.002||v>30)){
    const sh=shake+Math.max(0,v-30)*.0015,t=performance.now()*.001;
    camera.position.x+=Math.sin(t*37)*sh*.35;camera.position.y+=Math.sin(t*43+.8)*sh*.35;
@@ -2103,10 +2107,7 @@ document.getElementById('mpBoardDetails').addEventListener('toggle',()=>{if(docu
 addEventListener('beforeunload',()=>{
  if(mpSession)navigator.sendBeacon('/api/leave',new Blob([JSON.stringify({session:mpSession})],{type:'application/json'}));
 });
-setInterval(mpSend,200);setInterval(mpLobbies,5000);
-mpControls();
-if(location.protocol==='file:'){mpNotice('Multiplayer und Gesamtwertung starten über den mitgelieferten Server.');mpLoadBoard()}
-else mpLobbies();
+/* Online-Version: kein Multiplayer-Server */
 
 // First-park tutorial. Steps advance as the rider performs the actions.
 const tutorialPanel=document.getElementById('tutorial');
@@ -2204,5 +2205,15 @@ frame();
  body #touch{--b:clamp(48px,16vh,62px)}
  body #touch #stick{width:clamp(100px,31vh,124px)!important;height:clamp(100px,31vh,124px)!important}
 }
+</style>
+<style>#menu .mpCard{display:none!important}</style>
+<style>
+body button{border-radius:999px!important;border:1px solid #d5f4ff88!important;box-shadow:inset 0 1px 0 #ffffff55,0 5px 14px #06141c55;transition:transform .12s,filter .12s;cursor:pointer}
+body button:not(#play):not(.sw):not([class*=pin]){background-image:linear-gradient(160deg,#ffffff33,#ffffff08 45%,#00000022)}
+body button:hover{filter:brightness(1.15)}
+body button:active{transform:scale(.93);filter:brightness(1.3)}
+body #touch button{aspect-ratio:1;border-radius:50%!important;border:2px solid #e8faffcc!important;background:radial-gradient(circle at 32% 25%,#8fdcefcc,#1d5575cc 55%,#0b2238dd)!important;color:#fff;text-shadow:0 1px 3px #000a}
+body #touch #jumpBtn{background:radial-gradient(circle at 32% 25%,#c9f7ff,#19a9cc 50%,#075a78)!important}
+body #menu #play{letter-spacing:.06em;box-shadow:inset 0 2px 0 #ffffff66,0 8px 24px #06141c88}
 </style>
 </body></html>
