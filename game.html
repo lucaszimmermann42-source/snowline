@@ -186,6 +186,7 @@ html.bike #menu button:hover{filter:brightness(1.15)}
 html.bike #menu button:active{transform:scale(.96)}
 html.bike #menu button:focus-visible{outline:3px solid #f0bd66;outline-offset:2px}
 </style>
+<style>body::after{content:'';position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,rgba(8,14,24,.34))}</style>
 </head>
 <body>
 <div id="hud">
@@ -53504,11 +53505,11 @@ const mobile=matchMedia('(pointer:coarse)').matches;
 let ratio=Math.min(devicePixelRatio,mobile?1.75:2);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'}); renderer.setPixelRatio(ratio); renderer.setSize(innerWidth,innerHeight);
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
-renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=mobile?THREE.NoToneMapping:THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
 document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe5f5ff,0x617b91,2.0));
-const sun=new THREE.DirectionalLight(0xfff3dc,3.0);sun.position.set(-35,65,25);sun.castShadow=true;sun.shadow.mapSize.set(mobile?1024:2048,mobile?1024:2048);sun.shadow.bias=-.0004;sun.shadow.radius=4;sun.shadow.normalBias=.03;scene.add(sun.target);sun.shadow.camera.left=-16;sun.shadow.camera.right=16;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-16;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xfff3dc,3.0);sun.position.set(-35,65,25);sun.castShadow=true;sun.shadow.mapSize.set(mobile?1024:1536,mobile?1024:1536);sun.shadow.bias=-.0004;sun.shadow.radius=4;sun.shadow.normalBias=.03;scene.add(sun.target);sun.shadow.camera.left=-16;sun.shadow.camera.right=16;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-16;scene.add(sun);
 
 let graphicsQuality='auto',cameraEffects=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 const qualityEl=document.getElementById('quality'),motionEl=document.getElementById('cameraMotion');
@@ -53605,14 +53606,25 @@ function bikeGrade(z){
  const f=Math.min(1999,Math.max(0,(100-z)*2)),i=f|0,len=arc[i]+(arc[i+1]-arc[i])*(f-i)-arc[190];
  return 12.7-len*.135+1.1*Math.sin(len*.05);
 }
+let bikeDips=[],bikeSplits=[];
+function bikeLayout(){
+ bikeDips=[];bikeSplits=[];const index=Math.max(0,PARK_ORDER.indexOf(parkId)),end=380+(index%7)*32;
+ for(let z=-22,i=0;z>-end+24;z-=31+rnd(i,index+87)*8,i++){
+  if(i%2===1)bikeDips.push(z);                       // Senke als Anschwung vor dem Sprung
+  if(i%3===2)bikeSplits.push([z+15,z-20]);           // zwei Wege
+ }
+}
+const DIP_LEN=15,DIP_DEPTH=1.5;
+function bikeDip(z){for(const s of bikeDips){const t=(s+DIP_LEN-z)/DIP_LEN;if(t>0&&t<1)return -DIP_DEPTH*Math.sin(Math.PI*t)**2}return 0}
+function bikeSplit(z){for(const [a,b] of bikeSplits)if(z<a&&z>b)return Math.min(1,(a-z)/4,(z-b)/4);return 0}
 function terrainHeight(x,z){
  if(BIKE){
   const d=bikeOff(x,z),q=bikeQ(z);
   const kappa=(bikeCenter(z+2)-2*bikeCenter(z)+bikeCenter(z-2))/4/(q*q*q);
-  const bank=-THREE.MathUtils.clamp(kappa*8,-.5,.5)*THREE.MathUtils.clamp(d,-3.5,3.5);
-  const wall=THREE.MathUtils.smoothstep(-d,3.6,7),drop=THREE.MathUtils.smoothstep(d,3.7,5.8);
+  const bank=-THREE.MathUtils.clamp(kappa*8,-.5,.5)*THREE.MathUtils.clamp(d,-5,5);
+  const wall=THREE.MathUtils.smoothstep(-d,5.2,8.6),drop=THREE.MathUtils.smoothstep(d,5.3,7.4);
   const rough=Math.sin(x*.31+z*.09)*.8+Math.cos(x*.17-z*.19)*.5;
-  return bikeGrade(z)+bank+wall*(6+Math.min(30,Math.max(0,-d-7))*.55+rough)
+  return bikeGrade(z)+bikeDip(z)+bank+wall*(6+Math.min(30,Math.max(0,-d-7))*.55+rough)
    -drop*(9+Math.min(30,Math.max(0,d-6))*.35-rough)
    +.035*Math.sin(x*2.7+z*.8)*Math.cos(z*1.6);
  }
@@ -53647,10 +53659,10 @@ function populateBikeForest(){
  const trees=[],o=new THREE.Object3D();
  for(let i=0;i<(mobile?750:1700);i++){
   const z=24-rnd(i,17)*755,side=i%2?1:-1;
-  const x=bikeCenter(z)+side*((side<0?7.5:6.5)+Math.pow(rnd(i,29),1.25)*40)*bikeQ(z);
+  const x=bikeCenter(z)+side*((side<0?9.2:8.2)+Math.pow(rnd(i,29),1.25)*40)*bikeQ(z);
   if(Math.abs(x)<89)trees.push([x,z,.65+rnd(i,44)*1.25]);
  }
- bikeTreeObstacles=trees.filter(([x,z])=>Math.abs(x-bikeCenter(z))<7);
+ bikeTreeObstacles=trees.filter(([x,z])=>Math.abs(x-bikeCenter(z))<9);
  bikeForest(trees);
  const theme=bikeTheme();mountain.children[mountain.children.length-1].material.color.set(theme[0]);
  const stone=mat(0x756f61),moss=mat(0x52673b),grass=mat(0x638445);
@@ -53698,10 +53710,11 @@ function makeBikeGroundTexture(){
  };
  for(let j=0;j<H;j++){
   const z=-900+(j+.5)*1000/H,center=bikeCenter(z);
-  const width=2.05+.2*Math.sin(z*.08+trailPhaseUniform.value);
+  const width=3.8+.2*Math.sin(z*.08+trailPhaseUniform.value);
   for(let i=0;i<W;i++){
    const x=-90+(i+.5)*180/W,n=noise(x*.65,z*.65),big=noise(x*.12,z*.12),g=random();
    let path=1-THREE.MathUtils.smoothstep(Math.abs(bikeOff(x,z))+(n-.5)*.8,width-.2,width+.42);
+   path*=1-bikeSplit(z)*(1-THREE.MathUtils.smoothstep(Math.abs(bikeOff(x,z)),.75,1.25));
    const grass=.72+big*.36+n*.15+g*.12,dirt=.72+big*.23+n*.21+g*.18;
    const k=(j*W+i)*4;
    pix[k]=Math.min(255,73*grass*(1-path)+137*dirt*path);
@@ -53709,7 +53722,7 @@ function makeBikeGroundTexture(){
    pix[k+2]=Math.min(255,48*grass*(1-path)+85*dirt*path);
    pix[k+3]=255;
    const cd=Math.abs(bikeOff(x,z));
-   if(cd>3.6&&cd<6.6){const q=.65+n*.5+g*.25;pix[k]=112*q;pix[k+1]=92*q;pix[k+2]=72*q}
+   if(cd>5.2&&cd<8.2){const q=.65+n*.5+g*.25;pix[k]=112*q;pix[k+1]=92*q;pix[k+2]=72*q}
   }
  }
  ctx.putImageData(img,0,0);
@@ -53937,7 +53950,7 @@ function theme(c){
  ridges.forEach((m,k)=>{const t=k/(ridges.length-1);paint(m,(BIKE?new THREE.Color(0x718365):new THREE.Color(c.far)).lerp(BIKE?new THREE.Color(0x45513f):new THREE.Color(c.near),t*.9),new THREE.Color(BIKE?0x9bab91:0xffffff).multiplyScalar(night?.42:1).lerp(tint,warm?.45:.18),c.sky[2],.46-t*.08,.55*(1-t)+.04)});
  clouds.forEach(m=>m.material.color.set(c.sky[2]));
  const S=night?[-90,130,70,0xdfe9ff]:warm?[40,26,340,0xff9a5a]:[-110,120,190,0xfff0cc];sunSpr.position.set(S[0],S[1],-445);sunSpr.scale.set(S[2],S[2],1);sunSpr.material.color.set(S[3]);sunSpr.material.opacity=.88;
- scene.children.find(o=>o.isHemisphereLight).intensity=c.light*(night?1:.86);sun.intensity=c.light*(night?.75:1.05);sun.color.set(warm?0xff9f62:night?0x9fb8ff:0xffe2bc);scene.fog.near=BIKE?22:42;if(BIKE){scene.fog.far=mobile?145:185;if(c!==PARKS.night&&c!==PARKS.moonlight)scene.fog.color.lerp(new THREE.Color(bikeTheme()[2]),.6)}
+ scene.children.find(o=>o.isHemisphereLight).intensity=c.light*(night?1:.86);sun.intensity=c.light*(night?.75:1.05);sun.color.set(warm?0xff9f62:night?0x9fb8ff:BIKE?0xffd59c:0xffe6c4);scene.fog.near=BIKE?22:42;if(BIKE){scene.fog.far=mobile?145:185;if(c!==PARKS.night&&c!==PARKS.moonlight)scene.fog.color.lerp(new THREE.Color(bikeTheme()[2]),.6)}
 }
 // Markierungsfahnen am Pistenrand
 function flags(len){const d=new THREE.Object3D(),n=Math.floor(len/12);
@@ -54161,15 +54174,15 @@ function buildBikeTrail(){
  while(z>-goal+24){
   const kind=i<2?i:order[(i+index*3)%order.length],p=profiles[kind];
   const side=i%2?1:-1,q=bikeQ(z-p.len),len=p.len/q,land=p.land/q;
-  smallTrailJump(side*rnd(i,index+31)*.2,z,p.w,p.h,len,land,p.power);
+  smallTrailJump(i%3===2?2.8:side*rnd(i,index+31)*.2,z,p.w,p.h,len,land,p.power);
   if(i%3===0){
-   const mz=z+3,mx=bikeCenter(mz)+side*3*bikeQ(mz),my=terrainHeight(mx,mz);
+   const mz=z+3,mx=bikeCenter(mz)+side*4.7*bikeQ(mz),my=terrainHeight(mx,mz);
    box(parkObjects,.13,1.35,.13,woodTrail,mx,my+.67,mz);
    box(parkObjects,.32,.27,.15,marker,mx,my+1.15,mz);
   }
   if(i%2===0){
    for(let k=0;k<3;k++){
-    const rz=z+2-k*.48,rx=bikeCenter(rz)+side*(2.4+k*.32)*bikeQ(rz);
+    const rz=z+2-k*.48,rx=bikeCenter(rz)+side*(4.3+k*.32)*bikeQ(rz);
     const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),slate);
     rock.position.set(rx,terrainHeight(rx,rz)-.035,rz);
     rock.scale.set(.32+rnd(i,k+181)*.3,.09+rnd(i,k+187)*.14,.28+rnd(i,k+193)*.28);
@@ -54178,14 +54191,19 @@ function buildBikeTrail(){
   }
   z-=31+rnd(i,index+87)*8;i++;
  }
+ const bush=mat(0x4f7d32);
+ for(const [a0,b0] of bikeSplits)for(let rz=a0-3,n=0;rz>b0+3;rz-=1.5,n++){
+  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),n%3?bush:slate),rx=bikeCenter(rz);
+  rock.position.set(rx,terrainHeight(rx,rz)+.1,rz);rock.scale.set(.5,n%3?.45:.28,.6);rock.rotation.y=n*2.1;rock.receiveShadow=true;parkObjects.add(rock);
+ }
  const endZ=-goal,endX=bikeCenter(endZ),endY=terrainHeight(endX,endZ);
- for(const side of [-1,1])box(parkObjects,.18,2.7,.18,woodTrail,endX+side*2.6*bikeQ(endZ),endY+1.35,endZ);
- box(parkObjects,5.5*bikeQ(endZ),.34,.2,marker,endX,endY+2.55,endZ);
+ for(const side of [-1,1])box(parkObjects,.18,2.7,.18,woodTrail,endX+side*4.3*bikeQ(endZ),endY+1.35,endZ);
+ box(parkObjects,8.9*bikeQ(endZ),.34,.2,marker,endX,endY+2.55,endZ);
 }
 function buildPark(type){
  parkId=PARKS[type]?type:'alpine';course=PARKS[parkId];
  if(BIKE)trailPhaseUniform.value=(Math.max(0,PARK_ORDER.indexOf(parkId))*2.39996)%(Math.PI*2);
- wipe(parkObjects);steep=(parkId==='bigair'||parkId==='mega')?undefined:course.steep;makeTerrain();kickers=[];rails=[];mounds=[];approaches=[];berms=[];applyParkColors(parkId);theme(course);
+ wipe(parkObjects);if(BIKE)bikeLayout();steep=(parkId==='bigair'||parkId==='mega')?undefined:course.steep;makeTerrain();kickers=[];rails=[];mounds=[];approaches=[];berms=[];applyParkColors(parkId);theme(course);
  if(BIKE){buildBikeTrail();return}
  const xs=[-6,6,0,-7,7];let z=course.start||-25,ks=0,kb=0;
  if(parkId==='bigair'||parkId==='mega'){
@@ -54443,6 +54461,37 @@ function createRider(){legs=[];
   cuff.position.set(d*.008,-.66,.01);
 
  }
+ // Schlankere Figur
+ const slim=(m,s)=>{m.scale.x*=s;m.scale.z*=s};
+ for(const m of upper.children)if(m.isMesh){slim(m,.8);m.position.x*=.8;m.position.z*=.8}
+ arms.forEach(g=>g.position.x*=.83);
+ for(const r of armRigs)for(const m of [r.sleeve,r.fore,r.cuff])slim(m,.74);
+ for(const leg of legs)for(const m of leg)slim(m,.72);
+ if(BIKE){
+  // Trikot: keine Kapuze, kein dicker Kragen, Streifen auf der Brust
+  for(const m of upper.children){const t=m.geometry?.type;
+   if(t==='SphereGeometry'&&m.position.y===.79||t==='CylinderGeometry'&&m.position.y===.9)m.visible=false}
+  for(const [y,h] of [[.42,.07],[.31,.03]]){const s=add(upper,new THREE.CylinderGeometry(.4,.4,h,32,1,true),kitTrim,0,y,0);s.scale.set(.91,1,.66)}
+  // Shorts, Knie- und Schienbeinschoner
+  for(const [thigh,shin,knee] of legs){
+   shin.material=black;slim(shin,.85);knee.material=black;knee.scale.set(.82,1,.9);
+   add(knee,cube(.17,.19,.08),jacketDark,0,0,-.14);add(shin,cube(.3,.05,.3),kitTrim,0,.1,0);
+  }
+  // Flache Bikeschuhe statt Skischuhe
+  for(const f of skis)for(const m of f.children){
+   const t=m.geometry?.type;
+   if(t==='BoxGeometry'&&m.geometry.parameters.width>=.24){m.scale.set(.72,.45,.85);m.position.y=.12+(m.geometry.parameters.height<.2?.07:0)}
+   else if(t==='BoxGeometry'&&!m.userData.deco&&m.geometry!==null&&m.geometry.parameters.height<.03)m.visible=false;
+   else if(t==='CapsuleGeometry')m.scale.set(.65,.8,.65);
+  }
+  // Crosshelm: Kinnbügel, Nacken, Schirm, Lüftung
+  const shell=(r,p0,pl,t0,tl,m)=>{const s=hadd(new THREE.SphereGeometry(r,32,10,p0,pl,t0,tl),m,0,1.19,0);s.scale.z=1.14;return s};
+  shell(.3,Math.PI*1.5-1.45,2.9,Math.PI*.67,Math.PI*.17,helmMat);
+  shell(.287,-.3,Math.PI+.6,Math.PI*.5,Math.PI*.3,helmMat);
+  shell(.305,Math.PI*1.5-.55,1.1,Math.PI*.715,Math.PI*.07,black);
+  hadd(cube(.38,.028,.26),helmMat,0,1.45,-.31,0,.22);
+  hadd(cube(.07,.032,.27),kitTrim,0,1.453,-.31,0,.22);
+ }
  if(BIKE)makeBike(rider);
 }
 // Grabs: arm/ski 0=links 1=rechts, z=Griffpunkt, pitch/cross/roll=Skihaltung
@@ -54484,6 +54533,15 @@ function bikeTrickPose(){
   const x=d*.2,ax=x+f[0],ay=-.72+f[1]+.15*Math.cos(crankA+.644+(i?0:Math.PI)),az=-.04+f[2]+.15*Math.sin(crankA+.644+(i?0:Math.PI)),kx=x+f[0]*.5,ky=ay*.45,kz=-.3+f[2]*.4;
   bone(thigh,x,0,0,kx,ky,kz);bone(shin,kx,ky,kz,ax,ay,az);knee.position.set(kx,ky,kz);
   skis[i].position.set(ax,ay-.22,az-.1);
+  if(BIKE){
+   // Schuhsohle exakt auf das sichtbare Pedal setzen, Unterschenkel folgt
+   const foot=skis[i],shoe=foot.children.find(m=>m.geometry?.type==='BoxGeometry'&&m.geometry.parameters.width>=.24);
+   const top=bikePedals[i].localToWorld(new THREE.Vector3(0,.025,0));foot.parent.worldToLocal(top);
+   const sole=new THREE.Vector3(shoe.position.x,shoe.position.y-shoe.geometry.parameters.height*shoe.scale.y/2,shoe.position.z).applyQuaternion(foot.quaternion);
+   foot.position.copy(top).sub(sole).add(new THREE.Vector3(f[0],f[1],f[2]));
+   const hx=foot.position.x,hy=foot.position.y+.22,hz=foot.position.z+.1;
+   bone(shin,kx,ky,kz,hx,hy,hz);
+  }
   const t=bars.localToWorld(new THREE.Vector3(d*.36,0,0));
   if(bars.rotation.y>.01){t.copy(bike.localToWorld(new THREE.Vector3(d*.36,1.22,-.58)))}
   t.lerp(rider.localToWorld(new THREE.Vector3(d*.36+h[0],1.22+h[1],-.58+h[2])),Math.min(1,Math.hypot(...h)*4));
@@ -54716,7 +54774,25 @@ function finish(){if(done)return;done=true;charge=0;mpSubmitScore(score);if(park
  const medal=score>=5000?'🥇 Gold':score>=2500?'🥈 Silber':score>=1000?'🥉 Bronze':'Ab 1000 Punkten gibt es Bronze';
  document.getElementById('result').innerHTML=`${medal}<br>Punkte: <b>${score.toLocaleString('de-DE')}</b><br>Zeit: ${time.toFixed(1)} s<br>Bestwert im Park: ${best.toLocaleString('de-DE')}<br><b style="color:#ffcf4a">+${reward} XP</b>${levelNote}${tourNote}`;finishEl.hidden=false}
 let trailDistanceMark=0;
-function reset(){hipV=hipT=whip=hopReq=0;cliffT=0;trailDistanceMark=0;motionTuck=motionOpen=motionLand=motionBank=airPower=corkLean=airPop=0;crashAge=crashLift=0;jumpMeterActive=false;jumpMeterValue=0;sq=sqv=slip=skid=pitch=inc=0;last=null;bRot=bT=sw=shT=0;done=false;time=0;finishEl.hidden=true;document.getElementById('next').disabled=false;kick=shake=cr=tka=rT=sv=fv=held=0;try{best=+localStorage.getItem('snowline-best-'+parkId)||0}catch{best=0}showBest();fallen=0;rot=Math.PI/2;rotSum=0;score=streak=stance=charge=0;z=5;x=hasRoutes()?routeX(5):0;y=surface(x,5);v=8;air=false;vy=gvy=head=turn=spin=flip=spinTo=flipTo=grabT=combo=0;grind=null;lastRailHop=null;last=null;trail.fill(0);trailGeo.attributes.position.needsUpdate=true;camera.position.set(x,y+2.35,z+5.4)}
+// Kleinteile werfen keinen Schatten: kaum sichtbar, spart aber viele Zeichenaufrufe
+function trimShadows(){let n=0;scene.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||!o.castShadow)return;
+ const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();
+ if(g.boundingSphere.radius*Math.max(o.scale.x,o.scale.y,o.scale.z)<.2){o.castShadow=false;n++}});window.__trim=n}
+// Blumen und Grasbüschel am Trailrand, wandern mit dem Fahrer mit
+const decoN=720,decoGeo=new THREE.ConeGeometry(.07,.32,4),decoMesh=new THREE.InstancedMesh(decoGeo,new THREE.MeshLambertMaterial({color:0xffffff}),decoN);
+decoMesh.frustumCulled=false;decoMesh.visible=BIKE;scene.add(decoMesh);
+let decoAt=null,decoPark=null;
+function updateDeco(at){
+ if(!BIKE)return;const cell=Math.floor(at/10);if(cell===decoAt&&decoPark===kickers[0])return;decoAt=cell;decoPark=kickers[0];
+ const o=new THREE.Object3D(),c=new THREE.Color(),r=(n)=>{const v=Math.sin(n*127.1)*43758.5453;return v-Math.floor(v)};
+ for(let i=0;i<decoN;i++){
+  const row=cell*10-Math.floor(i/8),n=row*8+i%8,dz=row-r(n)*.9,dx=bikeCenter(dz)+(i%2?1:-1)*(4.1+r(n+.3)*1.3),flower=r(n+.7)>.8;
+  o.position.set(dx,surface(dx,dz)+(flower?.14:.1),dz);o.scale.set(flower?1.3:1,flower?.5:.6+r(n+.5),flower?1.3:1);o.rotation.set(flower?Math.PI:0,r(n+.9)*6,(r(n+.2)-.5)*.5);o.updateMatrix();
+  decoMesh.setMatrixAt(i,o.matrix);decoMesh.setColorAt(i,c.set(flower?[0xffd84a,0xffffff,0xff7aa2,0xb58cff][n&3]:[0x5f8f3a,0x79a843,0x4d7a32][Math.abs(n)%3]));
+ }
+ decoMesh.instanceMatrix.needsUpdate=true;decoMesh.instanceColor.needsUpdate=true;
+}
+function reset(){decoAt=null;trimShadows();hipV=hipT=whip=hopReq=0;cliffT=0;trailDistanceMark=0;motionTuck=motionOpen=motionLand=motionBank=airPower=corkLean=airPop=0;crashAge=crashLift=0;jumpMeterActive=false;jumpMeterValue=0;sq=sqv=slip=skid=pitch=inc=0;last=null;bRot=bT=sw=shT=0;done=false;time=0;finishEl.hidden=true;document.getElementById('next').disabled=false;kick=shake=cr=tka=rT=sv=fv=held=0;try{best=+localStorage.getItem('snowline-best-'+parkId)||0}catch{best=0}showBest();fallen=0;rot=Math.PI/2;rotSum=0;score=streak=stance=charge=0;z=5;x=hasRoutes()?routeX(5):0;y=surface(x,5);v=8;air=false;vy=gvy=head=turn=spin=flip=spinTo=flipTo=grabT=combo=0;grind=null;lastRailHop=null;last=null;trail.fill(0);trailGeo.attributes.position.needsUpdate=true;camera.position.set(x,y+2.35,z+5.4)}
 let grabName='',charge=0,streak=0,stance=0,held=0,lock=false,best=0,jumpMeterActive=false,jumpMeterValue=0;
 
 const showBest=()=>{};
@@ -55273,7 +55349,7 @@ function frame(){
  if(BIKE&&!paused&&bikeCrank){if(down('ArrowUp','KeyW')&&!air&&fallen<=0&&!done)crankA-=Math.min(9,3+v*.5)*dt;else{const t=Math.round((crankA-.93)/Math.PI)*Math.PI+.93;crankA+=(t-crankA)*Math.min(1,6*dt)}
   bikeCrank.rotation.x=crankA;for(const m of bikePedals)m.rotation.x=-crankA}
  document.body.classList.toggle('is-riding',!paused);setRailTouch(!!grind&&!paused);
- if(paused){updateRideAudio(dt);jumpMeter.style.display="none";updateWind(dt,0);const t=performance.now()*.00025;camera.position.set(x+Math.sin(t)*6.5,y+2.3,z+Math.cos(t)*6.5);camera.lookAt(x,y+1.1,z);horizon.position.set(camera.position.x,camera.position.y-6,camera.position.z);renderer.render(scene,camera);return}
+ if(paused){updateRideAudio(dt);jumpMeter.style.display="none";updateWind(dt,0);const t=performance.now()*.00025;camera.position.set(x+Math.sin(t)*6.5,y+2.3,z+Math.cos(t)*6.5);camera.lookAt(x,y+1.1,z);horizon.position.set(camera.position.x,camera.position.y-6,camera.position.z);updateDeco(z);renderer.render(scene,camera);return}
  const ease=k=>1-Math.exp(-k*dt);
  const steer=fallen>0||done?0:THREE.MathUtils.clamp(
   (keys.ArrowLeft||keys.KeyA?-1:0)+(keys.ArrowRight||keys.KeyD?1:0)+touchAxis,-1,1);
@@ -55346,12 +55422,15 @@ function frame(){
  
  if(BIKE){
   const center=bikeCenter(z),d=bikeOff(x,z),q=bikeQ(z);
-  if(d<-3.7){x=center-3.7*q;v*=Math.exp(-dt);head+=(Math.atan(-bikeSlope(z-1))-head)*ease(7)}
-  if(d>7)x=center+7*q;
+  if(d<-5.3){x=center-5.3*q;v*=Math.exp(-dt*.15);head+=(Math.atan(-bikeSlope(z-1))-head)*ease(7)}
+  if(d>8.6)x=center+8.6*q;
+  if(!air&&bikeSplit(z)>.6&&Math.abs(d)<1)x=center+(d<0?-1:1)*q;
+  // Anschwung: in der Abfahrt der Senke zusätzlich beschleunigen
+  if(!air&&!done&&fallen<=0&&bikeDip(z-1)<bikeDip(z)-.02)v=Math.min(Math.max(v,22),v+7*dt);
   if(cliffT>0){cliffT-=dt;v*=Math.exp(-2*dt);if(cliffT<=0){reset();popup('Neustart')}}
-  else if(!done&&d>4.1&&y<bikeGrade(z)+.3){cliffT=1.2;say('Abgestürzt!');popup('ABGESTÜRZT!');soundBurst('land')}
-  const verge=THREE.MathUtils.smoothstep(Math.abs(d),2.1,4);
-  if(!air)v*=Math.exp(-verge*dt*1.5);
+  else if(!done&&d>5.7&&y<bikeGrade(z)+.3){cliffT=1.2;say('Abgestürzt!');popup('ABGESTÜRZT!');soundBurst('land')}
+  const verge=THREE.MathUtils.smoothstep(Math.abs(d),3.8,5.6);
+  if(!air)v*=Math.exp(-verge*dt*.15);
  }else if(Math.abs(x)>18){x=Math.sign(x)*18;head*=.8}
  if(grind){
   x=railX(grind,z);y=railTop(grind,z);
@@ -55564,7 +55643,7 @@ function frame(){
  sparkUpdate(dt);
  if(rT>0){rT-=dt*1.8;ring.visible=true;const k=1+(1-rT)*7;ring.scale.set(k,1,k);ring.material.opacity=Math.max(0,rT)*.8}else ring.visible=false;
  effects(dt);
- renderer.render(scene,camera);
+ updateDeco(z);renderer.render(scene,camera);
 }
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 // Multiplayer und persönliche Ranglisten.
@@ -55918,6 +55997,7 @@ body #menu #play{letter-spacing:.06em;box-shadow:inset 0 2px 0 #ffffff66,0 8px 2
 {const w=document.querySelector('#menu .mw'),el=(t,c)=>Object.assign(document.createElement(t),{className:c}),
  logo=el('div','logo'),nav=el('div','tabs'),pane=el('div','pane'),play=document.getElementById('play');
  logo.textContent=BIKE?'TRAILRIDE':'SNOWLINE';
+ if(BIKE)document.querySelector('.brand').innerHTML='TRAILRIDE <span style="color:#d7f36b">/</span> MTB';
  const cards=[...w.querySelectorAll('.card')];
  [...w.children].forEach(c=>c.style.display='none');
  cards.forEach(c=>c.style.display='');play.style.display='';
