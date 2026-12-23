@@ -53604,7 +53604,7 @@ function bikeGrade(z){
   for(let i=1;i<2001;i++)arc[i]=arc[i-1]+.5*bikeQ(100-i*.5+.25);
  }
  const f=Math.min(1999,Math.max(0,(100-z)*2)),i=f|0,len=arc[i]+(arc[i+1]-arc[i])*(f-i)-arc[190];
- return 12.7-len*.135+1.1*Math.sin(len*.05);
+ return 12.7-len*.135+1.1*Math.sin(len*.05)+(.55*Math.sin(len*.27)+.2*Math.sin(len*.83+.6))*flatAt(z);
 }
 let bikeDips=[],bikeSplits=[];
 function bikeLayout(){
@@ -53613,9 +53613,17 @@ function bikeLayout(){
   if(i%2===1)bikeDips.push(z);                       // Senke als Anschwung vor dem Sprung
   if(i%3===2)bikeSplits.push([z+15,z-20]);           // zwei Wege
  }
+ // Auf jedem dritten Level: ein Drop an der ersten geraden Senke, danach steil runter und dann kurz flach
+ levelDropZ=null;bikeFlat=null;
+ if(index%3===1||index===0){
+  // gerades Stück in der Nähe der ersten Senke suchen und die Senke dorthin legen
+  for(let k=0;k<bikeDips.length&&levelDropZ===null;k++)for(let d=0;d>=-60;d-=1){const s=bikeDips[k]+d;if(isStraight(s+DIP_LEN,6)){bikeDips[k]=s;levelDropZ=s;bikeFlat=[s-2,s-16];break}}
+ }
 }
+let levelDropZ=null,bikeFlat=null;
+const flatAt=z=>bikeFlat&&z<bikeFlat[0]&&z>bikeFlat[1]?0:1;
 const DIP_LEN=15,DIP_DEPTH=1.5;
-function bikeDip(z){for(const s of bikeDips){const t=(s+DIP_LEN-z)/DIP_LEN;if(t>0&&t<1)return -DIP_DEPTH*Math.sin(Math.PI*t)**2}return 0}
+function bikeDip(z){for(const s of bikeDips){const t=(s+DIP_LEN-z)/DIP_LEN;if(t>0&&t<1)return -(s===levelDropZ?4.2:Math.round(s)%2?2.6:DIP_DEPTH)*Math.sin(Math.PI*t)**2}return 0}
 function bikeSplit(z){for(const [a,b] of bikeSplits)if(z<a&&z>b)return Math.min(1,(a-z)/4,(z-b)/4);return 0}
 function terrainHeight(x,z){
  if(BIKE){
@@ -54129,6 +54137,13 @@ function bikeJumpLift(k,x,z){
  const u=(z-(k.z-k.len))/-(k.landing||1);
  return k.h*(1-THREE.MathUtils.smoothstep(u,0,1))*side;
 }
+// Erde: gesprenkelte Textur für die Sprünge, Holz für die Holzsprünge
+const earthTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#7a5a3a';g.fillRect(0,0,128,128);
+ for(let i=0;i<1100;i++){g.fillStyle=Math.random()<.5?'#5a4029':'#9b7650';const s=Math.random()*2+.5;g.fillRect(Math.random()*128,Math.random()*128,s,s)}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t})();
+const earthMat=mobile?new THREE.MeshLambertMaterial({map:earthTex,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({map:earthTex,roughness:.95,side:THREE.DoubleSide});
+const woodPlank=mat(0x8a6236,.9);woodPlank.side=THREE.DoubleSide;
+let kickSkin=kickMat;
 function smallTrailJump(off,z,w,h,len,landing=0,power=2){
  const x=bikeCenter(z-len)+off,k={off,x,z,w,h,len,landing,power};kickers.push(k);
  const p=[],idx=[],N=18,M=12,L=landing?12:0;
@@ -54146,7 +54161,25 @@ function smallTrailJump(off,z,w,h,len,landing=0,power=2){
   idx.push(a,a+2,a+1,a+1,a+2,a+3);
  }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();
- const m=new THREE.Mesh(g,kickMat);m.receiveShadow=true;m.castShadow=true;parkObjects.add(m);
+ const uv=[];for(let q=0;q<p.length;q+=3)uv.push(p[q]*.4,p[q+2]*.4);g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ const m=new THREE.Mesh(g,kickSkin);m.receiveShadow=true;m.castShadow=true;parkObjects.add(m);
+}
+// Sprünge nur auf geraden Stücken: Krümmung der Mittellinie im Bereich des Sprungs klein genug
+function isStraight(zz,l){for(let s=zz-l-6;s<=zz+2;s+=1){if(Math.abs(bikeCenter(s+1)-2*bikeCenter(s)+bikeCenter(s-1))>.03)return false}return true}
+// Holz-Drop wie auf dem Foto: erhöhte Holzplattform über der Rampenkante, Stützen und Schrägstreben
+function woodDrops(){
+ const plank=mat(0x9a6e3e,.9),beam=mat(0x6e4a2a,.9);
+ const bar=(p0,p1,m,t)=>{const d=new THREE.Vector3().subVectors(p1,p0),L=d.length();const o=new THREE.Mesh(new THREE.BoxGeometry(L,t,t),m);o.position.copy(p0).add(p1).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),d.normalize());o.castShadow=true;o.receiveShadow=true;parkObjects.add(o)};
+ for(const s of levelDropZ===null?[]:[levelDropZ]){
+  const zt=s+DIP_LEN-6,cx=bikeCenter(zt),top=terrainHeight(cx,zt)+2.3,q=bikeQ(zt),hw=2.4*q,pc=zt-1.8;
+  const deck=box(parkObjects,hw*2+.8,.22,4,plank,cx,top,pc);deck.rotation.y=Math.atan(bikeSlope(zt));
+  for(const sd of [-1,1])for(const dz of [-1.6,1.6]){
+   const px=cx+sd*hw,pz=pc+dz,g=terrainHeight(px,pz);
+   bar(new THREE.Vector3(px,top-.12,pz),new THREE.Vector3(px,g,pz),beam,.16);
+   const fx=cx+sd*(hw+1.8*q),fg=terrainHeight(fx,pz);
+   bar(new THREE.Vector3(px,top-1.2,pz),new THREE.Vector3(fx,fg,pz),beam,.12);
+  }
+ }
 }
 function trailRoller(x,z,w,len,h){
  const m={x,z,w,len,h};mounds.push(m);
@@ -54164,17 +54197,22 @@ function buildBikeTrail(){
  goal=380+(index%7)*32;
  const woodTrail=mat(0x62462d),marker=mat(0xf0b95f),slate=mat(0x80796b);
  const profiles=[
-  {h:.45,len:4.5,w:3.4,land:4.5,power:1.9},
-  {h:.75,len:5.8,w:3.6,land:6,power:1.9},
-  {h:1.05,len:7,w:3.8,land:7.5,power:2},
+  {h:.46,len:4.5,w:3.4,land:4.5,power:1.9},
+  {h:.74,len:5.8,w:3.6,land:6,power:1.9},
+  {h:1.04,len:7,w:3.8,land:7.5,power:2},
   {h:1.3,len:7.8,w:3.2,land:8,power:2}
  ];
  const order=[0,1,0,2,1,0,3,1,0,2,0,1];
  let z=-22,i=0;
  while(z>-goal+24){
   const kind=i<2?i:order[(i+index*3)%order.length],p=profiles[kind];
-  const side=i%2?1:-1,q=bikeQ(z-p.len),len=p.len/q,land=p.land/q;
-  smallTrailJump(i%3===2?2.8:side*rnd(i,index+31)*.2,z,p.w,p.h,len,land,p.power);
+  // Sprünge nur auf geraden Streckenstücken: in Kurven fliegt man sonst am Ziel vorbei
+  const straight=(zz,l)=>{for(let s=zz-l-6;s<=zz+2;s+=1){if(Math.abs(bikeCenter(s+1)-2*bikeCenter(s)+bikeCenter(s-1))>.03)return false}return true};
+  while(z>-goal+30&&!straight(z,p.len))z-=1;
+  const side=i%2?1:-1,q=bikeQ(z-p.len),len=p.len/q,land=p.land*1.6/q;
+  kickSkin=BIKE?(i%4===1?woodPlank:earthMat):kickMat;
+  smallTrailJump(i%3===2?2.8:i%4===3?-side*3.4:side*rnd(i,index+31)*.2,z,p.w,p.h,len,land,p.power);
+  kickSkin=kickMat;
   if(i%3===0){
    const mz=z+3,mx=bikeCenter(mz)+side*4.7*bikeQ(mz),my=terrainHeight(mx,mz);
    box(parkObjects,.13,1.35,.13,woodTrail,mx,my+.67,mz);
@@ -54191,6 +54229,9 @@ function buildBikeTrail(){
   }
   z-=31+rnd(i,index+87)*8;i++;
  }
+ woodDrops();
+ // Trick-Drop: Rampe an jeder Senke, Kante über der Senke, Absprung in die Tiefe
+ for(const s of levelDropZ===null?[]:[levelDropZ]){kickSkin=woodPlank;smallTrailJump(0,s+DIP_LEN,4.2,2.2,6,6,2.2);kickSkin=kickMat}
  const bush=mat(0x4f7d32);
  for(const [a0,b0] of bikeSplits)for(let rz=a0-3,n=0;rz>b0+3;rz-=1.5,n++){
   const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),n%3?bush:slate),rx=bikeCenter(rz);
@@ -55383,7 +55424,7 @@ function frame(){
  if(butter){bT+=dt;bRot-=steer*6*dt;bNose=!!keys.KeyV;say((bNose?'Nose':'Tail')+' Butter')}
  else if(bT){if(bT>.25&&fallen<=0){const deg=Math.round(Math.abs(bRot)/Math.PI)*180,pts=Math.round(bT*150+Math.abs(bRot)*80),name=(deg?deg+'° ':'')+(bNose?'Nose':'Tail')+' Butter';addScore(pts);say(name+'  +'+pts);popup(name+'<br>+'+pts)}stance+=Math.round(bRot/Math.PI)*Math.PI;bRot-=Math.round(bRot/Math.PI)*Math.PI;bT=0}
  if(!butter&&bRot)bRot*=Math.exp(-12*dt);
- if(keys.KeyX&&!xHeld&&!air&&!grind&&fallen<=0&&!done){hopReq=keys.KeyA||keys.ArrowLeft?-1:1;takeoff(4.2)}
+ if(keys.KeyX&&!xHeld&&!air&&!grind&&fallen<=0&&!done&&isStraight(z,4)){hopReq=keys.KeyA||keys.ArrowLeft?-1:1;takeoff(4.2)}
  xHeld=!!keys.KeyX;
  if(hipV){if(air){x+=hipV*dt;hipT+=dt}else{if(hipT>.35&&fallen<=0){addScore(250);say('Side Jump  +250')}hipV=0}}
  if(air&&keys.KeyG){if(airChoice==='Shifty')shT+=dt;else startAirPreset()}
@@ -55479,6 +55520,9 @@ function frame(){
    const pop=charge>0?1.8+7.5*Math.pow(charge,1.25):0;
    jumpMeterValue=charge;jumpMeterActive=charge>0;airPower=charge;charge=0;
    y=along(edge+.001);takeoff(launch+pop);
+  }else if(BIKE&&v>16&&!done&&fallen<=0&&(surface(x,z+2.5)-g>.25)&&(g-surface(x,z-2.5)>.25)){
+   // Welle bzw. Kuppe bei Tempo: der Boden fällt vorne weg, man hebt ab
+   takeoff(THREE.MathUtils.clamp((v-14)*.2,.6,2.2));
   }else if(y+gvy*dt-5.75*dt*dt>g+.08){takeoff(gvy,gvy<=1);y+=vy*dt}else{const nv=(g-y)/dt;sqv+=THREE.MathUtils.clamp(nv-gvy,-1.5,1.5)*.6;gvy=nv;y=g;track()}}
  sk+=((air||grind||fallen>.3?0:.06)-sk)*ease(14);rider.position.set(x,y-sk-.23*Math.sin(Math.abs(inc)),z);const routeHeading=0;
  rider.rotation.y=-head-routeHeading-skid*(head<0?-1:1)*(BIKE?.14:1.1);
