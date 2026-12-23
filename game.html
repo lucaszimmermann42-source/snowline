@@ -54666,7 +54666,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseSti
 for(const t of ['pointerup','pointercancel','lostpointercapture'])
  stick.addEventListener(t,e=>{if(e.pointerId===stickPointer)releaseStick()});
 for(const [id,code] of Object.entries({
- gasBtn:'KeyW',brakeTouch:'KeyS',jumpBtn:'Space',jBtn:'KeyF',
+ gasBtn:'KeyW',brakeTouch:'KeyS',jumpBtn:'Space',jBtn:'KeyF',noseBtn:'KeyV',
  brakeBtn:'KeyG',kBtn:'KeyQ',lBtn:'KeyE',spinL:'KeyA',spinR:'KeyD',
  nosePress:'KeyW',tailPress:'KeyS',railJump:'Space',railShifty:'KeyG',railGrabL:'KeyQ',railGrabR:'KeyE'
 }))bindHold(id,code);
@@ -54716,7 +54716,7 @@ function finish(){if(done)return;done=true;charge=0;mpSubmitScore(score);if(park
  const medal=score>=5000?'🥇 Gold':score>=2500?'🥈 Silber':score>=1000?'🥉 Bronze':'Ab 1000 Punkten gibt es Bronze';
  document.getElementById('result').innerHTML=`${medal}<br>Punkte: <b>${score.toLocaleString('de-DE')}</b><br>Zeit: ${time.toFixed(1)} s<br>Bestwert im Park: ${best.toLocaleString('de-DE')}<br><b style="color:#ffcf4a">+${reward} XP</b>${levelNote}${tourNote}`;finishEl.hidden=false}
 let trailDistanceMark=0;
-function reset(){cliffT=0;trailDistanceMark=0;motionTuck=motionOpen=motionLand=motionBank=airPower=corkLean=airPop=0;crashAge=crashLift=0;jumpMeterActive=false;jumpMeterValue=0;sq=sqv=slip=skid=pitch=inc=0;last=null;bRot=bT=sw=shT=0;done=false;time=0;finishEl.hidden=true;document.getElementById('next').disabled=false;kick=shake=cr=tka=rT=sv=fv=held=0;try{best=+localStorage.getItem('snowline-best-'+parkId)||0}catch{best=0}showBest();fallen=0;rot=Math.PI/2;rotSum=0;score=streak=stance=charge=0;z=5;x=hasRoutes()?routeX(5):0;y=surface(x,5);v=8;air=false;vy=gvy=head=turn=spin=flip=spinTo=flipTo=grabT=combo=0;grind=null;lastRailHop=null;last=null;trail.fill(0);trailGeo.attributes.position.needsUpdate=true;camera.position.set(x,y+2.35,z+5.4)}
+function reset(){hipV=hipT=whip=hopReq=0;cliffT=0;trailDistanceMark=0;motionTuck=motionOpen=motionLand=motionBank=airPower=corkLean=airPop=0;crashAge=crashLift=0;jumpMeterActive=false;jumpMeterValue=0;sq=sqv=slip=skid=pitch=inc=0;last=null;bRot=bT=sw=shT=0;done=false;time=0;finishEl.hidden=true;document.getElementById('next').disabled=false;kick=shake=cr=tka=rT=sv=fv=held=0;try{best=+localStorage.getItem('snowline-best-'+parkId)||0}catch{best=0}showBest();fallen=0;rot=Math.PI/2;rotSum=0;score=streak=stance=charge=0;z=5;x=hasRoutes()?routeX(5):0;y=surface(x,5);v=8;air=false;vy=gvy=head=turn=spin=flip=spinTo=flipTo=grabT=combo=0;grind=null;lastRailHop=null;last=null;trail.fill(0);trailGeo.attributes.position.needsUpdate=true;camera.position.set(x,y+2.35,z+5.4)}
 let grabName='',charge=0,streak=0,stance=0,held=0,lock=false,best=0,jumpMeterActive=false,jumpMeterValue=0;
 
 const showBest=()=>{};
@@ -54726,7 +54726,15 @@ const down=(a,b)=>keys[a]||keys[b];
 function trickName(){const deg=Math.round(Math.abs(spin)/Math.PI)*180,fl=Math.round(Math.abs(flip)/(Math.PI*2)),n=[];
  if(fl&&deg)n.push((fl>1?fl+'x ':'')+(flip>0?'Cork ':'Misty ')+deg);else{if(fl)n.push((fl>1?fl+'x ':'')+(flip>0?'Backflip':'Frontflip'));if(deg)n.push(deg+'°')}
  if(airAward){n.length=0;n.push(airAward)}if(held>.2)n.push(grabName||'Grab');if(shT>.2)n.push('Shifty');return n.join(' + ')}
-function takeoff(up,quiet=false){if(!quiet){soundBurst('jump',Math.min(1,up/7));kick=4}for(let i=0;i<(quiet?0:16);i++){dust.set([x+(Math.random()-.5)*1.4,y+Math.random()*.4,z+(Math.random()-.5)*1.4],di*3);di=(di+1)%SN}lock=!!(down('ArrowLeft','KeyA')||down('ArrowRight','KeyD')||down('ArrowUp','KeyW')||down('ArrowDown','KeyS'));airSequence=null;airUsed=false;airAward='';sv=fv=spin=flip=held=shT=0;sv=quiet?0:-turn*1.8;grabName='';air=true;airPower=jumpMeterActive?Math.min(1,jumpMeterValue||0):0;
+let hipV=0,hipT=0,whip=0,hopReq=0,xHeld=false;
+function takeoff(up,quiet=false){
+ if(!quiet){
+  // Side Jump: eigener X-Hop oder jeder dritte Kicker
+  const i=kickers.findIndex(k=>z<=k.z+.5&&z>=k.z-k.len-2&&Math.abs(x-k.x)<(BIKE?k.w:k.w/2+.3));
+  const dir=hopReq||(i%3===1?(k=>k.x>1?-1:k.x<-1?1:(i%6===1?1:-1))(kickers[i]):0);
+  if(dir){hipV=dir*3;hipT=0;say(dir>0?'Side Jump ➜':'⬅ Side Jump')}
+  hopReq=0;
+ }if(!quiet){soundBurst('jump',Math.min(1,up/7));kick=4}for(let i=0;i<(quiet?0:16);i++){dust.set([x+(Math.random()-.5)*1.4,y+Math.random()*.4,z+(Math.random()-.5)*1.4],di*3);di=(di+1)%SN}lock=!!(down('ArrowLeft','KeyA')||down('ArrowRight','KeyD')||down('ArrowUp','KeyW')||down('ArrowDown','KeyS'));airSequence=null;airUsed=false;airAward='';sv=fv=spin=flip=held=shT=0;sv=quiet?0:-turn*1.8;grabName='';air=true;airPower=jumpMeterActive?Math.min(1,jumpMeterValue||0):0;
  const cap=parkId==='bigair'?10:parkId==='mega'?11.5:15;
  vy=THREE.MathUtils.clamp(up,-15,cap);airPop=quiet?0:Math.min(1,Math.max(0,up/8));airTime=0;combo=0;comboText='';last=null}
 let hopT=0,hopDir=1;
@@ -55296,9 +55304,12 @@ function frame(){
  }
  const ox=x;
  butter=!!(keys.KeyF||keys.KeyV)&&!air&&!grind&&fallen<=0&&!done;
- if(butter){bT+=dt;if(!BIKE)bRot-=steer*6*dt;bNose=!BIKE&&!!keys.KeyV;say(BIKE?'Wheelie':(bNose?'Nose':'Tail')+' Butter')}
- else if(bT){if(bT>.25&&fallen<=0){const deg=BIKE?0:Math.round(Math.abs(bRot)/Math.PI)*180,pts=Math.round(bT*150+Math.abs(bRot)*80),name=BIKE?'Wheelie':(deg?deg+'° ':'')+(bNose?'Nose':'Tail')+' Butter';addScore(pts);say(name+'  +'+pts);popup(name+'<br>+'+pts)}stance+=Math.round(bRot/Math.PI)*Math.PI;bRot-=Math.round(bRot/Math.PI)*Math.PI;bT=0}
+ if(butter){bT+=dt;bRot-=steer*6*dt;bNose=!!keys.KeyV;say((bNose?'Nose':'Tail')+' Butter')}
+ else if(bT){if(bT>.25&&fallen<=0){const deg=Math.round(Math.abs(bRot)/Math.PI)*180,pts=Math.round(bT*150+Math.abs(bRot)*80),name=(deg?deg+'° ':'')+(bNose?'Nose':'Tail')+' Butter';addScore(pts);say(name+'  +'+pts);popup(name+'<br>+'+pts)}stance+=Math.round(bRot/Math.PI)*Math.PI;bRot-=Math.round(bRot/Math.PI)*Math.PI;bT=0}
  if(!butter&&bRot)bRot*=Math.exp(-12*dt);
+ if(keys.KeyX&&!xHeld&&!air&&!grind&&fallen<=0&&!done){hopReq=keys.KeyA||keys.ArrowLeft?-1:1;takeoff(4.2)}
+ xHeld=!!keys.KeyX;
+ if(hipV){if(air){x+=hipV*dt;hipT+=dt}else{if(hipT>.35&&fallen<=0){addScore(250);say('Side Jump  +250')}hipV=0}}
  if(air&&keys.KeyG){if(airChoice==='Shifty')shT+=dt;else startAirPreset()}
  if(keys.Space&&fallen<=0&&!done){
   if(!air)charge=Math.min(1,charge+dt/1.1);else charge=0;
@@ -55393,7 +55404,10 @@ function frame(){
  sk+=((air||grind||fallen>.3?0:.06)-sk)*ease(14);rider.position.set(x,y-sk-.23*Math.sin(Math.abs(inc)),z);const routeHeading=0;
  rider.rotation.y=-head-routeHeading-skid*(head<0?-1:1)*(BIKE?.14:1.1);
  inc+=((air||grind||butter||fallen>0||done?0:Math.sign(turn)*Math.min(.85,Math.atan(v*Math.abs(turn)/9.81)*(1-skid*.6)))-inc)*ease(9);
- rider.rotation.z+=(-inc-rider.rotation.z)*ease(14);
+ // Whip: Heck querlegen und zurückholen
+ whip+=((air&&hipV?Math.sign(hipV)*Math.sin(Math.PI*Math.min(1,hipT/.85)):0)-whip)*ease(12);
+ rider.rotation.y-=whip*.7;
+ rider.rotation.z+=(-inc-whip*.5-rider.rotation.z)*ease(14);
 
  if(BIKE&&!air&&fallen<=0&&!done&&v>2){
   for(const [tx,tz,ts] of bikeTreeObstacles){
@@ -55412,7 +55426,7 @@ function frame(){
   vv.set(0,0,0);
  }else{const corkGoal=air?THREE.MathUtils.clamp(sv/5,-1,1)*Math.min(1,Math.abs(fv)/4):0;
   corkLean+=(corkGoal-corkLean)*ease(7);
-  const lean=flip?0:corkLean*.85*Math.sin(flip/2),yaw=BIKE?0:stance+bRot+(grind?rot:0);
+  const lean=flip?0:corkLean*.85*Math.sin(flip/2),yaw=stance+bRot+(grind?rot:0);
   bp+=((butter&&!BIKE?(bNose?-.25:.25):0)-bp)*ease(10);
   bflex+=((butter?(bNose?-1:1):0)-bflex)*ease(9);
   pose.quaternion.setFromAxisAngle(UP,yaw).multiply(qb.setFromAxisAngle(AX,bp+press)).multiply(qc.setFromAxisAngle(AZ,lean)).multiply(qd.setFromAxisAngle(AX,flip)).multiply(qe.setFromAxisAngle(UP,spin));
@@ -55489,12 +55503,12 @@ function frame(){
  pitch+=(pa-pitch)*ease(10);
   // Manual/Wheelie: Feder mit leichtem Balancieren, Drehpunkt ist die Achse des Rads am Boden
   const wob=Math.sin(bT*5.3)*.035+Math.sin(bT*2.1)*.028;
-  const goal=BIKE&&butter?.48+wob:0,step=Math.min(dt,.033);
-  bikeManualV+=((goal-bikeManual)*55-bikeManualV*11)*step;bikeManual+=bikeManualV*step;
+  const lift=BIKE&&butter?(bNose?-.4+wob*.6:.6+wob):0,step=Math.min(dt,.033);
+  bikeManualV+=((lift-bikeManual)*55-bikeManualV*11)*step;bikeManual+=bikeManualV*step;
   if(air||fallen>0){bikeManual*=1-ease(9);bikeManualV=0}
   rider.rotation.x=pitch;
   if(BIKE&&Math.abs(bikeManual)>.001){
-   const axle=new THREE.Vector3(0,.39,.79),before=axle.clone().applyQuaternion(rider.quaternion);
+   const axle=new THREE.Vector3(0,.39,bikeManual>0?.79:-.82),before=axle.clone().applyQuaternion(rider.quaternion);
    rider.rotation.x=pitch+bikeManual;
    rider.position.add(before.sub(axle.applyQuaternion(rider.quaternion)));
    // Oberkörper gleicht aus, Arme greifen danach weiter an den Lenker
@@ -55526,7 +55540,7 @@ function frame(){
  tka+=((air&&(Math.abs(flip)>.5||Math.abs(spin)>1.2)?1:0)-tka)*ease(3);cr+=((air?THREE.MathUtils.clamp(sv*.012,-.1,.1):0)-cr)*ease(4);
  const camTurn=head*(BIKE?.92:.75);const fx=Math.sin(camTurn+routeHeading),fz=-Math.cos(camTurn+routeHeading);
  const camDist=BIKE?3.2+tka:4.1+tka*1.6;const camX=x-fx*camDist,camZ=z-fz*camDist;
-  const camY=Math.max(floor+1.6,y+1.65,surface(camX,camZ)+.9);
+  const camY=Math.max(floor+2.6,y+2.7,surface(camX,camZ)+1.8);
   camera.position.lerp(camTarget.set(camX,camY,camZ),ease(air?3.5:7));
  if(cameraEffects&&(shake>.002||v>30)){
    const sh=shake+Math.max(0,v-30)*.0015,t=performance.now()*.001;
@@ -55955,7 +55969,7 @@ size.oninput=()=>{if(!sel)return;(lay[key(sel)]||=[0,0,1])[2]=+size.value;apply(
 swap.onclick=()=>{const r=$('#ridePad'),a=$('#railPad');a.hidden=!a.hidden;r.hidden=!a.hidden};
 std.onclick=()=>{lay={};size.value=1;apply();save('snowline-layout2',lay)};
 done.onclick=()=>{document.body.classList.remove('edit');sel?.classList.remove('sel');$('#ridePad').hidden=false;$('#railPad').hidden=true;$('#menu').style.display=was};
-const acts=[['Links','KeyA'],['Rechts','KeyD'],['Vorwärts','KeyW'],['Bremsen','KeyS'],['Sprung','Space'],['Grab links','KeyQ'],['Grab rechts','KeyE'],...(BIKE?[['Wheelie','KeyF']]:[['Tail Butter','KeyF'],['Nose Butter','KeyV']]),['Lufttrick','KeyG'],['Neustart','KeyR']];
+const acts=[['Links','KeyA'],['Rechts','KeyD'],['Vorwärts','KeyW'],['Bremsen','KeyS'],['Sprung','Space'],['Grab links','KeyQ'],['Grab rechts','KeyE'],['Tail Butter','KeyF'],['Nose Butter','KeyV'],['Lufttrick','KeyG'],['Neustart','KeyR']];
 window.snowMap=c=>{const hit=acts.find(a=>binds[a[1]]===c);return hit?hit[1]:binds[c]?'none':c};
 const box=document.createElement('div');box.id='ctl';$('#menu .settingsCard').append(box);
 const btn=(t,f)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=f;box.append(b);return b};
@@ -56008,8 +56022,7 @@ const gate=document.getElementById('sportGate'),switchBtn=document.getElementByI
 gate.hidden=SPORT==='ski'||SPORT==='bike';switchBtn.hidden=!gate.hidden;
 if(BIKE){
  document.querySelectorAll('#ridePad .touchLabel').forEach(e=>e.textContent='TRAIL CONTROL');
- const bikeButtonLabels={jBtn:'WHEELIE',brakeBtn:'TRICK',kBtn:'GRAB L',lBtn:'GRAB R'};
- const noseManualButton=document.getElementById('noseBtn');if(noseManualButton)noseManualButton.remove();
+ const bikeButtonLabels={jBtn:'TAIL<br>MANUAL',noseBtn:'NOSE<br>MANUAL',brakeBtn:'TRICK',kBtn:'GRAB L',lBtn:'GRAB R'};
  for(const [id,label] of Object.entries(bikeButtonLabels)){const b=document.getElementById(id);if(b)b.innerHTML=label;}
  document.title='TRAILRIDE – Mountainbike Park';
  const help=document.querySelector('#help details div');
@@ -56097,7 +56110,7 @@ html.bike button:focus-visible,html.bike select:focus-visible,html.bike input:fo
 <script>
 /* Safe, bike-only accessibility and presentation refinements. */
 if(BIKE){
- const labels={menuBtn:'Menü öffnen',jumpBtn:'Sprung aufladen und abspringen',jBtn:'Wheelie halten',brakeBtn:'Lufttrick',kBtn:'Linker Grab',lBtn:'Rechter Grab',stick:'Lenken und Balance'};
+ const labels={menuBtn:'Menü öffnen',jumpBtn:'Sprung aufladen und abspringen',jBtn:'Tail Manual',noseBtn:'Nose Manual',brakeBtn:'Lufttrick',kBtn:'Linker Grab',lBtn:'Rechter Grab',stick:'Lenken und Balance'};
  for(const [id,label] of Object.entries(labels)){const el=document.getElementById(id);if(el)el.setAttribute('aria-label',label);}
  const title=document.querySelector('#menu .menuHero h1');if(title)title.textContent='TRAILRIDE';
  const subtitle=document.querySelector('#menu .heroContent p');
